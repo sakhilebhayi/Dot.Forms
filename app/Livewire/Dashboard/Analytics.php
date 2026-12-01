@@ -3,6 +3,7 @@
 namespace App\Livewire\Dashboard;
 
 use App\Models\Form;
+use App\Models\FormSubmission;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Attributes\Layout;
 use Livewire\Component;
@@ -45,11 +46,10 @@ class Analytics extends Component
         $totalViews = (int) $forms->sum('views_count');
         $completionRate = $totalViews > 0 ? round(($totalSubmissions / $totalViews) * 100, 1) : 0;
 
+        // EA-6 (P-01): aggregates in the database, never a query per form or per day.
+        $formIds = $forms->modelKeys();
         $avgCompletionSeconds = (int) round(
-            $forms
-                ->flatMap(fn ($form) => $form->submissions()->pluck('completion_seconds'))
-                ->filter(fn ($value) => $value !== null)
-                ->avg() ?? 0
+            (float) (FormSubmission::query()->whereIn('form_id', $formIds)->whereNotNull('completion_seconds')->avg('completion_seconds') ?? 0)
         );
 
         $this->stats = [
@@ -78,18 +78,19 @@ class Analytics extends Component
             ->values()
             ->all();
 
+        $since = now()->subDays(6)->startOfDay();
+        $perDay = FormSubmission::query()
+            ->whereIn('form_id', $formIds)
+            ->where('submitted_at', '>=', $since)
+            ->selectRaw('DATE(submitted_at) as day, COUNT(*) as total')
+            ->groupBy('day')
+            ->pluck('total', 'day');
+
         $byDay = collect(range(6, 0))
-            ->mapWithKeys(function ($daysAgo) use ($forms) {
+            ->mapWithKeys(function ($daysAgo) use ($perDay) {
                 $date = now()->subDays($daysAgo)->toDateString();
-                $count = 0;
 
-                foreach ($forms as $form) {
-                    $count += $form->submissions()
-                        ->whereDate('submitted_at', $date)
-                        ->count();
-                }
-
-                return [$date => $count];
+                return [$date => (int) ($perDay[$date] ?? 0)];
             });
 
         $this->submissionLabels = $byDay->keys()->map(fn ($d) => now()->parse($d)->format('M d'))->values()->all();

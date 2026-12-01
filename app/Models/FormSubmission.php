@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\AnswerSearch;
 use App\Support\RespondentFiles;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -23,6 +24,7 @@ use Illuminate\Support\Carbon;
  * @property int|null $quiz_score
  * @property int|null $quiz_max_score
  * @property array<int|string, mixed>|null $data
+ * @property string|null $search_text
  * @property-read User|null $decider
  * @property-read User|null $assignee
  */
@@ -68,6 +70,13 @@ class FormSubmission extends Model
 
     protected static function booted(): void
     {
+        // EA-6 (F-06): the searchable text follows the answers on every write.
+        static::saving(function (FormSubmission $copy): void {
+            if ($copy->isDirty('data') || ! array_key_exists('search_text', $copy->getAttributes())) {
+                $copy->setAttribute('search_text', AnswerSearch::textFor(is_array($copy->data) ? $copy->data : null));
+            }
+        });
+
         // EA-3 (D-02): a copy's files and signature go with it. Every deletion path
         // (desk, retention, erasure, form or team deletion) deletes models one by one so
         // this always runs.

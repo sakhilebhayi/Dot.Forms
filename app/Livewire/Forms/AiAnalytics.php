@@ -6,7 +6,8 @@ use App\Jobs\AnalyzeFormSubmissionsJob;
 use App\Models\AiSuggestion;
 use App\Models\Form;
 use App\Models\Team;
-use Illuminate\Contracts\Bus\Dispatcher;
+use App\Support\AiResults;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Locked;
@@ -23,6 +24,10 @@ class AiAnalytics extends Component
 
     #[Locked]
     public int $limit = 100;
+
+    /** Token of a queued summary this page is waiting for. */
+    #[Locked]
+    public ?string $awaiting = null;
 
     public function mount(Team $team, Form $form): void
     {
@@ -46,9 +51,45 @@ class AiAnalytics extends Component
 
     public function summarize(): void
     {
-        /** @var array<string, mixed> $result */
-        $result = app(Dispatcher::class)->dispatchSync(new AnalyzeFormSubmissionsJob($this->form, $this->limit));
+        // EA-6 (P-06): queued on `ai` when a provider key makes it slow; polled for.
+        if (AiResults::shouldQueue()) {
+            $this->awaiting = AiResults::open((int) Auth::id());
+            AnalyzeFormSubmissionsJob::dispatch($this->form, $this->limit, $this->awaiting);
 
+            return;
+        }
+
+        /** @var array<string, mixed> $result */
+        $result = app()->call([new AnalyzeFormSubmissionsJob($this->form, $this->limit), 'handle']);
+
+        $this->applyAnalysis($result);
+    }
+
+    /** Polled while a queued summary is on its way. */
+    public function checkSummary(): void
+    {
+        if ($this->awaiting === null) {
+            return;
+        }
+
+        $entry = AiResults::read($this->awaiting, (int) Auth::id());
+
+        if ($entry === null || $entry['status'] === AiResults::FAILED) {
+            $this->awaiting = null;
+            session()->flash('status', 'The summary could not be set. Please try again.');
+
+            return;
+        }
+
+        if ($entry['status'] === AiResults::DONE) {
+            $this->awaiting = null;
+            $this->applyAnalysis((array) $entry['result']);
+        }
+    }
+
+    /** @param  array<string, mixed>  $result */
+    protected function applyAnalysis(array $result): void
+    {
         $this->analysis = $result;
 
         AiSuggestion::query()->create([

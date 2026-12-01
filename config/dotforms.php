@@ -6,6 +6,16 @@ return [
         'owner_role' => env('DOTFORMS_TEAM_OWNER_ROLE', 'owner'),
     ],
 
+    'exports' => [
+        // EA-6: how long a built export stays available (hours), and how long its signed link lives (minutes).
+        'ttl_hours' => (int) env('DOTFORMS_EXPORT_TTL_HOURS', 24),
+        'link_minutes' => (int) env('DOTFORMS_EXPORT_LINK_MINUTES', 15),
+        'chunk' => (int) env('DOTFORMS_EXPORT_CHUNK', 500),
+        // The spreadsheet writer holds every cell in memory (about 6 MB per 1,000 copies), so
+        // an Excel export above this many copies is offered as CSV, which streams.
+        'xlsx_max_rows' => (int) env('DOTFORMS_EXPORT_XLSX_MAX_ROWS', 20000),
+    ],
+
     'forms' => [
         'upload_disk' => env('DOTFORMS_UPLOAD_DISK', env('FILESYSTEM_DISK', 'public')),
         'min_submit_seconds' => env('DOTFORMS_MIN_SUBMIT_SECONDS', 2),

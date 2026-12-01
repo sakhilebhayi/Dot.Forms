@@ -33,6 +33,9 @@ Schedule::job(new QueueHeartbeat)->everyFiveMinutes()->name('queue-heartbeat');
 // form is used, so it holds while the essential-only cron order pauses this line.
 Schedule::command('forms:apply-retention')->dailyAt('03:10')->withoutOverlapping()->onOneServer();
 
+// EA-6 (P-02): exports expire after a day; also pruned whenever a new one is asked for.
+Schedule::command('forms:prune-exports')->hourly()->withoutOverlapping()->onOneServer();
+
 // Nightly copy of the SQLite file, which holds the only copy of this app's
 // data. The SQLite-backed Dot apps share one host, so each one backs up at its
 // own minute. No-op on other database drivers.

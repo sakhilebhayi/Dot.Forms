@@ -3,6 +3,7 @@
 use App\Http\Controllers\Auth\EcosystemAuthController;
 use App\Http\Controllers\CspReportController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\FormExportDownloadController;
 use App\Http\Controllers\GuardianHealthController;
 use App\Http\Controllers\NotificationMuteController;
 use App\Http\Controllers\RespondentFileController;
@@ -97,6 +98,11 @@ Route::middleware([
     Route::get('/teams/{team}/forms/{form}/copies/{submission}/files/{field}', RespondentFileController::class)
         ->whereNumber(['submission', 'field'])
         ->name('teams.forms.copies.file');
+
+    // EA-6 (P-02): a built export, from a signed, expiring link, for the person who asked.
+    Route::get('/teams/{team}/forms/{form}/exports/{export}', FormExportDownloadController::class)
+        ->middleware('signed')
+        ->name('teams.forms.exports.download');
 
     // EA-3 (D-03): find, export or erase one person's copies across the company.
     Route::get('/teams/{team}/forms/people', People::class)->name('teams.forms.people');
