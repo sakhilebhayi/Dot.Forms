@@ -23,6 +23,13 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->append(SecurityHeaders::class);
 
         $middleware->alias(['local.signin' => RefuseLocalSignIn::class]);
+
+        // EA-2 (S-21): only when the host sits behind a proxy the owner names (comma
+        // separated addresses, or "*" for the provider's edge) is X-Forwarded-For
+        // believed; otherwise the connecting address is the respondent's address.
+        if (filled($proxies = env('TRUSTED_PROXIES'))) {
+            $middleware->trustProxies(at: $proxies === '*' ? '*' : array_map('trim', explode(',', $proxies)));
+        }
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         // Feeds the guardian's hourly error counter (ErrorRateCheck). The

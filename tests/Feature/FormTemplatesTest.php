@@ -62,7 +62,6 @@ class FormTemplatesTest extends TestCase
         $required = ['Reported by', 'When it happened', 'Location / site', 'Severity', 'What happened?'];
 
         $fill = fn ($test) => $test
-            ->set('startedAt', now()->subSeconds(5)->timestamp)
             ->set('answers.'.$fields['Reported by']->id, 'Thabo')
             ->set('answers.'.$fields['When it happened']->id, '2026-11-01T08:00')
             ->set('answers.'.$fields['Location / site']->id, 'Lichtenburg plant')

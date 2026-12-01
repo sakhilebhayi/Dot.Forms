@@ -25,6 +25,8 @@
         <env name="APP_ENV" value="testing"/>
         <env name="APP_MAINTENANCE_DRIVER" value="file"/>
         <env name="BCRYPT_ROUNDS" value="4"/>
+        <!-- EA-2: the respondent timing check uses a server-locked start time; tests that need it set the config and travel. -->
+        <env name="DOTFORMS_MIN_SUBMIT_SECONDS" value="0"/>
         <env name="BROADCAST_CONNECTION" value="null"/>
         <env name="CACHE_STORE" value="array"/>
         <env name="DB_CONNECTION" value="sqlite"/>

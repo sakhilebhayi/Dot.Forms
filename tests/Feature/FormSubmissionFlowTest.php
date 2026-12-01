@@ -23,6 +23,7 @@ class FormSubmissionFlowTest extends TestCase
     {
         config()->set('dotforms.forms.upload_disk', 'public');
         Storage::fake('public');
+        Storage::fake('local');
         Notification::fake();
         Http::fake();
 
@@ -61,14 +62,12 @@ class FormSubmissionFlowTest extends TestCase
         $component = Livewire::test(PublicView::class, ['slug' => $form->slug]);
 
         $component
-            ->set('startedAt', now()->subSeconds(5)->timestamp)
             ->set('answers.'.$emailField->id, '')
             ->set('consentAccepted', false)
             ->call('submit')
             ->assertHasErrors(['answers.'.$emailField->id => 'required']);
 
         $component
-            ->set('startedAt', now()->subSeconds(5)->timestamp)
             ->set('answers.'.$emailField->id, 'valid@example.com')
             ->set('uploads.'.$fileField->id, UploadedFile::fake()->create('proof.pdf', 50, 'application/pdf'))
             ->set('consentAccepted', true)
@@ -79,7 +78,9 @@ class FormSubmissionFlowTest extends TestCase
 
         $this->assertNotNull($submission);
         $this->assertNotNull($submission->data[$fileField->id] ?? null);
-        $this->assertTrue(Storage::disk('public')->exists($submission->data[$fileField->id]));
+        // EA-2 (S-19): respondents' files go to the private disk, never the public one.
+        $this->assertTrue(Storage::disk('local')->exists($submission->data[$fileField->id]));
+        $this->assertStringStartsWith('respondent-files/'.$form->id.'/', $submission->data[$fileField->id]);
     }
 
     public function test_conditional_logic_suggestion_can_be_generated_in_builder(): void

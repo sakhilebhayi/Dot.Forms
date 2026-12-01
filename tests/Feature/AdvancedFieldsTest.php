@@ -65,7 +65,6 @@ class AdvancedFieldsTest extends TestCase
         $total = $form->fields()->create(['type' => 'calculated', 'label' => 'Total incl. VAT', 'options' => ['field_key' => 'tot', 'formula' => '{qty} * {price} * 1.15'], 'validation_rules' => [], 'order' => 6]);
 
         Livewire::test(PublicView::class, ['slug' => $form->slug])
-            ->set('startedAt', now()->subSeconds(5)->timestamp)
             ->set('answers.'.$address->id, ['street' => '12 Main Rd', 'city' => 'Mahikeng', 'province' => 'North West', 'code' => '2745'])
             ->set('answers.'.$matrix->id, ['Good', 'Poor'])
             ->set('answers.'.$ranking->id, ['Cost', 'Safety', 'Speed'])
@@ -96,7 +95,6 @@ class AdvancedFieldsTest extends TestCase
         $calc = $form->fields()->create(['type' => 'calculated', 'label' => 'Total', 'options' => ['field_key' => 'c', 'formula' => '1 + 1'], 'validation_rules' => [], 'order' => 4]);
 
         Livewire::test(PublicView::class, ['slug' => $form->slug])
-            ->set('startedAt', now()->subSeconds(5)->timestamp)
             ->set('answers.'.$matrix->id, ['Excellent']) // off-list and one row short
             ->set('answers.'.$ranking->id, ['X', 'X'])   // a duplicate is not a ranking
             ->set('answers.'.$address->id, ['street' => '1 Road']) // city missing
@@ -109,7 +107,6 @@ class AdvancedFieldsTest extends TestCase
 
         // A client-sent value for the calculated field is discarded for the real computation.
         Livewire::test(PublicView::class, ['slug' => $form->slug])
-            ->set('startedAt', now()->subSeconds(5)->timestamp)
             ->set('answers.'.$matrix->id, ['Good', 'Poor'])
             ->set('answers.'.$ranking->id, ['Y', 'X'])
             ->set('answers.'.$address->id, ['street' => '1 Road', 'city' => 'Zeerust'])

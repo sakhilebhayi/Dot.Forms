@@ -444,15 +444,15 @@
                 <summary>Who may submit, and when</summary>
                 <div>
                     <div class="cb-field">
-                        <label class="cb-label" for="fb-response-limit">Response Limit</label>
+                        <label class="cb-label" for="fb-response-limit">Response Limit <span class="cb-dim">(the form shows FULL once reached)</span></label>
                         <input id="fb-response-limit" type="number" min="1" wire:model.live="settings.limit_responses" class="cb-input" />
                     </div>
                     <div class="cb-field">
-                        <label class="cb-label" for="fb-opens-at">Opens At</label>
+                        <label class="cb-label" for="fb-opens-at">Opens At <span class="cb-dim">(South Africa time)</span></label>
                         <input id="fb-opens-at" type="datetime-local" wire:model.live="settings.open_at" class="cb-input" />
                     </div>
                     <div class="cb-field">
-                        <label class="cb-label" for="fb-closes-at">Closes At</label>
+                        <label class="cb-label" for="fb-closes-at">Closes At <span class="cb-dim">(South Africa time)</span></label>
                         <input id="fb-closes-at" type="datetime-local" wire:model.live="settings.close_at" class="cb-input" />
                     </div>
                     <label class="cb-check" style="margin:0 0 10px;">

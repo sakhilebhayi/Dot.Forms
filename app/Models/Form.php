@@ -8,8 +8,26 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 
+/**
+ * @property int $id
+ * @property int $team_id
+ * @property int|null $user_id
+ * @property string $title
+ * @property string|null $description
+ * @property string $slug
+ * @property array<string, mixed>|null $settings
+ * @property bool $is_published
+ * @property Carbon|null $published_at
+ * @property Carbon|null $archived_at
+ * @property string|null $logo_path
+ * @property int $views_count
+ * @property int $starts_count
+ * @property-read Team|null $team
+ * @property-read User|null $user
+ */
 class Form extends Model
 {
     use HasFactory;
@@ -258,8 +276,9 @@ class Form extends Model
     {
         $members = $this->team->users()->get();
 
-        if ($this->team->owner && ! $members->contains('id', $this->team->owner->id)) {
-            $members->prepend($this->team->owner);
+        $owner = $this->team->owner;
+        if ($owner instanceof User && ! $members->contains('id', $owner->getKey())) {
+            $members->prepend($owner);
         }
 
         return $members->unique('id')->values();

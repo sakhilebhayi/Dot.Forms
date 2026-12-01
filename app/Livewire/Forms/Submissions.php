@@ -8,6 +8,7 @@ use App\Models\FormSubmission;
 use App\Models\Team;
 use App\Support\AnswerFormatter;
 use App\Support\FieldTypes;
+use App\Support\RespondentFiles;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
@@ -308,7 +309,7 @@ class Submissions extends Component
     }
 
     /**
-     * @return array<string, string>
+     * @return array<int, array{label: string, value: string, url: string|null}>
      */
     protected function activeSubmissionRows(): array
     {
@@ -319,12 +320,18 @@ class Submissions extends Component
         $rows = [];
 
         foreach ($this->collectableFields() as $field) {
-            $rows[$field->label] = AnswerFormatter::format($this->activeSubmission->data[$field->id] ?? null);
+            $value = $this->activeSubmission->data[$field->id] ?? null;
+            $url = RespondentFiles::url($this->team, $this->form, $this->activeSubmission, $field);
+            $rows[] = [
+                'label' => $field->label,
+                'value' => $url !== null ? 'File received' : AnswerFormatter::format($value),
+                'url' => $url,
+            ];
         }
 
-        $rows['Submitted At'] = optional($this->activeSubmission->submitted_at)?->toDateTimeString() ?? '';
-        $rows['IP Address'] = (string) ($this->activeSubmission->ip_address ?? '');
-        $rows['User Agent'] = (string) ($this->activeSubmission->user_agent ?? '');
+        $rows[] = ['label' => 'Submitted At', 'value' => optional($this->activeSubmission->submitted_at)?->toDateTimeString() ?? '', 'url' => null];
+        $rows[] = ['label' => 'IP Address', 'value' => (string) ($this->activeSubmission->ip_address ?? ''), 'url' => null];
+        $rows[] = ['label' => 'User Agent', 'value' => (string) ($this->activeSubmission->user_agent ?? ''), 'url' => null];
 
         return $rows;
     }

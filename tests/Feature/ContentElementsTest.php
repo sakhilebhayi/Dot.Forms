@@ -102,7 +102,6 @@ class ContentElementsTest extends TestCase
 
         // Content elements record nothing even if a client submits values for them.
         $component
-            ->set('startedAt', now()->subSeconds(5)->timestamp)
             ->set('answers.'.$one->id, 'Naledi')
             ->set('answers.'.$two->id, 'Mahikeng')
             ->call('submit')

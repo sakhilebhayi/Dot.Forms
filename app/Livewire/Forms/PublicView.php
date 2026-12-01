@@ -10,14 +10,19 @@ use App\Services\FormFieldVisibilityEvaluator;
 use App\Services\FormSubmissionIntegrationDispatcher;
 use App\Services\PublicFormCache;
 use App\Support\FieldTypes;
+use App\Support\FormAvailability;
 use App\Support\Formula;
+use App\Support\HumanCheck;
+use App\Support\RespondentFiles;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Livewire\Attributes\Layout;
+use Livewire\Attributes\Locked;
 use Livewire\Attributes\Validate;
 use Livewire\Component;
 use Livewire\WithFileUploads;
@@ -36,11 +41,16 @@ class PublicView extends Component
     #[Validate('nullable|string|max:0')]
     public string $website = '';
 
+    /** Server-set when the page opens; locked so a client cannot fake the timing check (S-20). */
+    #[Locked]
     public int $startedAt = 0;
 
     public bool $submitted = false;
 
     public bool $consentAccepted = false;
+
+    /** The optional human check's answer (Cloudflare Turnstile), when the owner has switched it on. */
+    public string $challengeToken = '';
 
     public ?int $submittedQuizScore = null;
 
@@ -49,13 +59,15 @@ class PublicView extends Component
     /** Set server-side at submit; printed on the respondent's receipt. */
     public ?string $receiptAt = null;
 
-    /** A browser-held token: retrying the same submit never lodges a second copy. */
+    /** Issued by the server per page: retrying the same submit never lodges a second copy. */
+    #[Locked]
     public string $clientToken = '';
 
     /** The typed password while the form's gate holds (R-30 publishing controls). */
     #[Validate('nullable|string|max:255')]
     public string $accessPassword = '';
 
+    #[Locked]
     public bool $isPreview = false;
 
     public function mount(string $slug): void
@@ -116,6 +128,21 @@ class PublicView extends Component
         return (bool) session()->get('dotforms-unlocked-'.$this->form->id, false);
     }
 
+    /**
+     * EA-2 (F-02, F-03): whether the form takes answers right now -- published, not
+     * archived, inside its open and close dates, under its response limit -- read from
+     * fresh database state, never the cached copy. Null when open; otherwise the reason
+     * the document shows. A signed-in editor's preview always opens.
+     */
+    public function availabilityState(): ?string
+    {
+        if ($this->isPreviewAuthorized()) {
+            return null;
+        }
+
+        return FormAvailability::state($this->form);
+    }
+
     protected function accessPasswordHash(): string
     {
         return (string) data_get($this->form->settings, 'access_password_hash', '');
@@ -169,7 +196,7 @@ class PublicView extends Component
             return;
         }
 
-        if (! $this->passwordSatisfied()) {
+        if (! $this->passwordSatisfied() || $this->availabilityState() !== null) {
             return;
         }
 
@@ -185,6 +212,11 @@ class PublicView extends Component
      */
     public function isFieldVisible(FormField $field): bool
     {
+        // Only this form's own fields (S-16): any other id answers "no".
+        if ((int) $field->form_id !== (int) $this->form->id) {
+            return false;
+        }
+
         return app(FormFieldVisibilityEvaluator::class)
             ->isVisible($field, $this->form->fields, $this->answers);
     }
@@ -216,10 +248,36 @@ class PublicView extends Component
             }
         }
 
-        $limiterKey = 'form-submit:'.$this->form->id.':'.request()->ip();
+        if (($reason = $this->availabilityState()) !== null) {
+            $this->addError('website', FormAvailability::message($reason));
 
-        if (RateLimiter::tooManyAttempts($limiterKey, 10)) {
+            return;
+        }
+
+        // Three limits (S-20): successful copies per form and address, ATTEMPTS per form and
+        // address (a bot that only fails still gets stopped), and a ceiling per form per
+        // hour across every address (a botnet), which the owner can raise in config.
+        $limiterKey = 'form-submit:'.$this->form->id.':'.request()->ip();
+        $attemptKey = 'form-attempt:'.$this->form->id.':'.request()->ip();
+        $ceilingKey = 'form-ceiling:'.$this->form->id;
+        $ceiling = (int) config('dotforms.forms.max_copies_per_hour', 300);
+
+        if (RateLimiter::tooManyAttempts($limiterKey, 10) || RateLimiter::tooManyAttempts($attemptKey, 30)) {
             $this->addError('website', 'Too many submission attempts. Please try again later.');
+
+            return;
+        }
+
+        if ($ceiling > 0 && RateLimiter::tooManyAttempts($ceilingKey, $ceiling)) {
+            $this->addError('website', 'This form is receiving a lot of answers right now. Please try again in a little while.');
+
+            return;
+        }
+
+        RateLimiter::hit($attemptKey, 60);
+
+        if (! app(HumanCheck::class)->passes($this->challengeToken, request()->ip())) {
+            $this->addError('challengeToken', 'Please complete the check that you are not a robot.');
 
             return;
         }
@@ -246,7 +304,12 @@ class PublicView extends Component
             return;
         }
 
-        $submissionData = $this->answers;
+        // Built from this form's own fields only (S-16): nothing else the client sent
+        // under answers.* is ever stored or forwarded.
+        $submissionData = [];
+        foreach ($this->form->fields as $field) {
+            $submissionData[$field->id] = $this->answers[$field->id] ?? null;
+        }
 
         foreach ($this->form->fields as $field) {
             if (! $this->isFieldVisible($field)) {
@@ -279,11 +342,11 @@ class PublicView extends Component
                 continue;
             }
 
-            if ($field->type === 'file' && isset($this->uploads[$field->id])) {
-                $submissionData[$field->id] = $this->uploads[$field->id]->store(
-                    'forms/'.$this->form->id,
-                    config('dotforms.forms.upload_disk', 'public')
-                );
+            if ($field->type === 'file') {
+                // Only a file the server itself stored, on the private disk (S-02, S-19).
+                $submissionData[$field->id] = isset($this->uploads[$field->id])
+                    ? RespondentFiles::store($this->uploads[$field->id], (int) $this->form->id)
+                    : null;
             }
         }
 
@@ -303,7 +366,7 @@ class PublicView extends Component
             }
         }
 
-        $submission = FormSubmission::query()->create([
+        $attributes = [
             'form_id' => $this->form->id,
             'user_id' => Auth::id(),
             'data' => $submissionData,
@@ -314,11 +377,44 @@ class PublicView extends Component
             'ip_address' => request()->ip(),
             'user_agent' => request()->userAgent(),
             'client_token' => preg_match('/^[0-9a-fA-F-]{16,64}$/', $this->clientToken) ? $this->clientToken : null,
-        ]);
+        ];
+
+        // The response limit is checked and the copy written in ONE transaction, with the
+        // form row locked (an IMMEDIATE transaction on SQLite), so two last-second
+        // respondents cannot both take the final place (F-02). A concurrent retry of the
+        // same page hits the unique token and gets the existing receipt (F-08).
+        try {
+            $submission = DB::transaction(function () use ($attributes): ?FormSubmission {
+                /** @var Form|null $fresh */
+                $fresh = Form::withoutTeamScope()->whereKey($this->form->id)->lockForUpdate()->first();
+
+                if (! $this->isPreviewAuthorized() && ($fresh === null || FormAvailability::state($fresh) !== null)) {
+                    return null;
+                }
+
+                return FormSubmission::query()->create($attributes);
+            });
+        } catch (UniqueConstraintViolationException) {
+            $existing = $this->form->submissions()->where('client_token', $attributes['client_token'])->first();
+            $this->submitted = true;
+            $this->receiptAt = $existing?->submitted_at?->format('j M Y, H:i');
+            [$this->submittedQuizScore, $this->submittedQuizMax] = [$existing?->quiz_score, $existing?->quiz_max_score];
+
+            return;
+        }
+
+        if ($submission === null) {
+            /** @var Form|null $fresh */
+            $fresh = Form::withoutTeamScope()->find($this->form->id);
+            $this->addError('website', FormAvailability::message($fresh ? (FormAvailability::state($fresh) ?? 'closed') : 'unpublished'));
+
+            return;
+        }
 
         [$this->submittedQuizScore, $this->submittedQuizMax] = $this->quizScore($submissionData);
 
         RateLimiter::hit($limiterKey, 60);
+        RateLimiter::hit($ceilingKey, 3600);
 
         $this->form->loadMissing('user', 'fields');
 
@@ -388,7 +484,9 @@ class PublicView extends Component
 
             if ($field->type === 'file') {
                 $required = in_array('required', $field->validation_rules ?? [], true);
-                $rules['uploads.'.$field->id] = [$required ? 'required' : 'nullable', 'file', 'max:10240'];
+                // An allow-list by CONTENT (S-02): documents, sheets and pictures only --
+                // never html, svg, xml or scripts, whatever the file is called.
+                $rules['uploads.'.$field->id] = [$required ? 'required' : 'nullable', 'file', 'max:10240', 'mimes:'.implode(',', RespondentFiles::EXTENSIONS)];
 
                 continue;
             }
@@ -416,11 +514,7 @@ class PublicView extends Component
             return null;
         }
 
-        $path = 'forms/'.$this->form->id.'/signatures/'.Str::uuid().'.png';
-
-        Storage::disk(config('dotforms.forms.upload_disk', 'public'))->put($path, $binary);
-
-        return $path;
+        return RespondentFiles::putSignature($binary, (int) $this->form->id);
     }
 
     /**

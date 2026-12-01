@@ -126,7 +126,6 @@ class PresentationTest extends TestCase
         $serial = 'FRM-'.str_pad((string) $form->id, 3, '0', STR_PAD_LEFT);
 
         Livewire::test(PublicView::class, ['slug' => $form->slug])
-            ->set('startedAt', now()->subSeconds(5)->timestamp)
             ->set('answers.'.$field->id, 'Naledi')
             ->call('submit')
             ->assertHasNoErrors()
@@ -146,7 +145,6 @@ class PresentationTest extends TestCase
         $field = $form->fields()->create(['type' => 'text', 'label' => 'Your name', 'options' => ['field_key' => 'q1'], 'validation_rules' => [], 'order' => 1]);
 
         Livewire::test(PublicView::class, ['slug' => $form->slug])
-            ->set('startedAt', now()->subSeconds(5)->timestamp)
             ->set('answers.'.$field->id, 'Naledi')
             ->call('submit')
             ->assertHasNoErrors()

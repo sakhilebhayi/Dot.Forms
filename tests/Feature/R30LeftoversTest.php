@@ -13,7 +13,6 @@ use App\Models\User;
 use App\Services\FormTemplateService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Str;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -57,9 +56,8 @@ class R30LeftoversTest extends TestCase
         $field = $form->fields()->create(['type' => 'text', 'label' => 'Q', 'options' => ['field_key' => 'q'], 'validation_rules' => [], 'order' => 1]);
 
         Livewire::test(PublicView::class, ['slug' => $form->slug])
-            ->set('startedAt', now()->subSeconds(5)->timestamp)
-            // a tampering client can set any public property — the gate must not care
-            ->set('isPreview', true)
+            // EA-2: isPreview is #[Locked] now, so a client cannot even try to flip it
+            // (Ea2PublicSubmissionsTest proves that); the gate must still hold.
             ->set('answers.'.$field->id, 'sneak')
             ->call('submit')
             ->assertHasErrors(['accessPassword']);
@@ -103,16 +101,15 @@ class R30LeftoversTest extends TestCase
         $form = $this->makeForm($owner);
         $field = $form->fields()->create(['type' => 'text', 'label' => 'Q', 'options' => ['field_key' => 'q'], 'validation_rules' => [], 'order' => 1]);
 
-        $token = (string) Str::uuid();
+        // EA-2: the token is server-issued and #[Locked]; a retried request replays the
+        // same component state, so it carries the same token.
+        $page = Livewire::test(PublicView::class, ['slug' => $form->slug])
+            ->set('answers.'.$field->id, 'Naledi');
+        $token = $page->get('clientToken');
 
         foreach ([1, 2] as $attempt) {
-            Livewire::test(PublicView::class, ['slug' => $form->slug])
-                ->set('startedAt', now()->subSeconds(5)->timestamp)
-                ->set('clientToken', $token)
-                ->set('answers.'.$field->id, 'Naledi')
-                ->call('submit')
-                ->assertHasNoErrors()
-                ->assertSee('RECEIVED');
+            $page->call('submit')->assertHasNoErrors()->assertSee('RECEIVED');
+            $page->set('submitted', false);
         }
 
         $this->assertSame(1, FormSubmission::query()->where('form_id', $form->id)->count());

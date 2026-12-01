@@ -76,6 +76,7 @@ class RepairAnswerKeysTest extends TestCase
 
     public function test_a_removed_field_keeps_its_old_key_and_ambiguous_copies_are_left_alone(): void
     {
+        Storage::fake('local');
         $form = $this->form();
 
         $this->travel(-3)->days();

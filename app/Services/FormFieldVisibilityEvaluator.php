@@ -96,8 +96,13 @@ class FormFieldVisibilityEvaluator
     private function normalize(mixed $value): string
     {
         if (is_array($value)) {
-            // Multi-choice fields submit several values.
-            return strtolower(implode(',', array_map('strval', $value)));
+            // Multi-choice fields submit several values. Only scalars count: a nested
+            // array from a tampering client is ignored, never a 500 (EA-2, F-04).
+            return strtolower(implode(',', array_map('strval', array_filter($value, 'is_scalar'))));
+        }
+
+        if (! is_scalar($value) && $value !== null) {
+            return '';
         }
 
         if (is_bool($value)) {

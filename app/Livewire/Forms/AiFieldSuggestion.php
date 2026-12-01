@@ -6,8 +6,11 @@ use App\Models\AiSuggestion;
 use App\Models\Form;
 use App\Models\Team;
 use App\Services\Ai\AiFieldSuggestionEngine;
+use App\Support\FieldTypes;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Str;
 use Livewire\Attributes\Layout;
+use Livewire\Attributes\Locked;
 use Livewire\Component;
 
 #[Layout('components.layouts.app')]
@@ -17,6 +20,8 @@ class AiFieldSuggestion extends Component
 
     public Form $form;
 
+    /** Server-made only (EA-2, S-12): a client cannot write its own "suggestions". */
+    #[Locked]
     public array $suggestions = [];
 
     /**
@@ -47,6 +52,10 @@ class AiFieldSuggestion extends Component
         $nextOrder = ((int) $this->form->fields()->max('order')) + 1;
 
         foreach ($selected as $suggestion) {
+            if (! in_array($suggestion['type'] ?? null, FieldTypes::ALL, true)) {
+                continue;
+            }
+
             $rules = [];
             if (! empty($suggestion['required'])) {
                 $rules[] = 'required';
@@ -62,6 +71,7 @@ class AiFieldSuggestion extends Component
                 'options' => [
                     'choices' => $suggestion['options'] ?? [],
                     'helper_text' => $suggestion['helper_text'] ?? null,
+                    'field_key' => (string) Str::uuid(),
                 ],
                 'validation_rules' => $rules,
                 'order' => $nextOrder,
