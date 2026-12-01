@@ -636,6 +636,16 @@
                                 <div style="margin-top:6px;font-size:12px;">
                                     @if ($integration->status === 'active')
                                         <span class="cb-stamp cb-stamp--ok" style="font-size:10px;">ACTIVE</span>
+                                        @php
+                                            $sent = $this->deliveryCounts[$type]['sent'] ?? 0;
+                                            $failed = $this->deliveryCounts[$type]['failed'] ?? 0;
+                                        @endphp
+                                        <span class="cb-hint">last 7 days: {{ $sent }} delivered{{ $failed ? ', '.$failed.' failed (retried up to 5 times)' : '' }}</span>
+                                        @if ($isApprover && $integration->signing_secret)
+                                            <p class="cb-hint" style="margin:6px 0 0;">Each delivery is signed: <span class="cb-mono">X-DotForms-Signature: v1=HMAC-SHA256("{timestamp}.{body}")</span> with this key, timestamp in <span class="cb-mono">X-DotForms-Timestamp</span>.
+                                                <details><summary>Show the signing key</summary><span class="cb-mono" style="word-break:break-all;">{{ $integration->signing_secret }}</span></details>
+                                            </p>
+                                        @endif
                                     @elseif ($integration->status === 'rejected')
                                         <span class="cb-stamp" style="font-size:10px;">REJECTED</span> <span class="cb-hint">{{ $integration->rejected_reason }}</span>
                                     @elseif ($isApprover)

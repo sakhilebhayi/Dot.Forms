@@ -10,6 +10,7 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Laravel\Jetstream\Contracts\InvitesTeamMembers;
 use Laravel\Jetstream\Events\InvitingTeamMember;
 use Laravel\Jetstream\Jetstream;
@@ -34,7 +35,19 @@ class InviteTeamMember implements InvitesTeamMembers
             'role' => $role,
         ]);
 
-        Mail::to($email)->send(new TeamInvitation($invitation));
+        // EA-4 (E-04): if the email cannot be sent, the invitation is withdrawn and the
+        // person inviting is told -- not left with a 500 and an invitation that blocks
+        // a retry with "already invited".
+        try {
+            Mail::to($email)->send(new TeamInvitation($invitation));
+        } catch (\Throwable $exception) {
+            $invitation->delete();
+            report($exception);
+
+            throw ValidationException::withMessages([
+                'email' => __('The invitation email could not be sent, so nobody was invited. Please try again in a few minutes.'),
+            ])->errorBag('addTeamMember');
+        }
     }
 
     /**

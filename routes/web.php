@@ -4,6 +4,7 @@ use App\Http\Controllers\Auth\EcosystemAuthController;
 use App\Http\Controllers\CspReportController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\GuardianHealthController;
+use App\Http\Controllers\NotificationMuteController;
 use App\Http\Controllers\RespondentFileController;
 use App\Http\Controllers\SchedulerProbeController;
 use App\Http\Controllers\StartFormController;
@@ -19,6 +20,7 @@ use App\Livewire\Forms\People;
 use App\Livewire\Forms\PublicView;
 use App\Livewire\Forms\Submissions;
 use App\Livewire\Forms\Templates;
+use App\Livewire\Notifications;
 use App\Models\Team;
 use App\Support\CentralSignIn;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
@@ -67,6 +69,9 @@ Route::middleware([
     EnsureCompanyEntitled::class,
 ])->group(function () {
     Route::get('/dashboard', DashboardController::class)->name('dashboard');
+
+    // EA-4 (E-06): the in-app notification list.
+    Route::get('/notifications', Notifications::class)->name('notifications');
 
     Route::get('/dashboard/analytics', DashboardAnalytics::class)
         ->name('dashboard.analytics');
@@ -129,3 +134,12 @@ Route::get('/guardian/health', GuardianHealthController::class)
 if (! Features::enabled(Features::registration())) {
     Route::get('/register', fn () => redirect()->to(CentralSignIn::register('/login')))->name('register');
 }
+
+// EA-4 (E-02): "stop these emails for this form", from a signed link in each email. Opening
+// the link only asks; the POST confirms (mail scanners open links on their own).
+Route::middleware(['signed', 'throttle:20,1'])->group(function () {
+    Route::get('/forms/notifications/{form}/{user}/stop', [NotificationMuteController::class, 'show'])
+        ->whereNumber(['form', 'user'])->name('forms.notifications.mute');
+    Route::post('/forms/notifications/{form}/{user}/stop', [NotificationMuteController::class, 'store'])
+        ->whereNumber(['form', 'user']);
+});

@@ -2,7 +2,9 @@
 
 namespace App\Services;
 
+use App\Jobs\DeliverSubmission;
 use App\Models\Form;
+use App\Models\FormDelivery;
 use App\Models\FormSubmission;
 use App\Services\Ai\AiCrmFieldMapper;
 use App\Support\SsrfGuard;
@@ -14,21 +16,34 @@ class FormSubmissionIntegrationDispatcher
 {
     public function __construct(protected AiCrmFieldMapper $crmMapper) {}
 
+    /**
+     * EA-4 (E-08): one delivery per active integration, recorded and sent by a queued job
+     * with retries -- never inside the respondent's request, where a slow endpoint once
+     * held the page for up to 40 seconds and a failure was simply lost.
+     */
     public function dispatch(Form $form, FormSubmission $submission): void
+    {
+        $types = $form->integrations()->where('status', 'active')->pluck('type')->unique();
+
+        foreach ($types as $type) {
+            $delivery = FormDelivery::query()->firstOrCreate(
+                ['form_submission_id' => $submission->id, 'integration_type' => (string) $type],
+                ['form_id' => $form->id, 'status' => FormDelivery::PENDING],
+            );
+
+            if ($delivery->wasRecentlyCreated) {
+                DeliverSubmission::dispatch($delivery->id)->afterCommit();
+            }
+        }
+    }
+
+    /** What a connected service receives for one copy. */
+    public function payload(Form $form, FormSubmission $submission): array
     {
         $settings = is_array($form->settings) ? $form->settings : [];
         $crmProvider = (string) ($settings['crm_provider'] ?? 'generic');
 
-        $targets = $form->integrations()
-            ->where('status', 'active')
-            ->pluck('url', 'type')
-            ->all();
-
-        if ($targets === []) {
-            return;
-        }
-
-        $payload = [
+        return [
             'event' => 'form.submitted',
             'form' => [
                 'id' => $form->id,
@@ -46,29 +61,75 @@ class FormSubmissionIntegrationDispatcher
             ],
             'crm' => $this->crmMapper->map($form, $submission, $crmProvider),
         ];
+    }
 
-        foreach ($targets as $url) {
-            $url = (string) $url;
+    /**
+     * Sends one delivery. Throws on a failed attempt so the queue retries it; records the
+     * outcome either way. A target that is no longer safe, or an integration that was
+     * switched off, is recorded as blocked and never retried.
+     */
+    public function deliver(FormDelivery $delivery): void
+    {
+        $submission = FormSubmission::query()->find($delivery->form_submission_id);
+        /** @var Form|null $form */
+        $form = $submission ? Form::withoutTeamScope()->with('fields')->find($submission->form_id) : null;
+        $integration = $form?->integrations()->where('type', $delivery->integration_type)->where('status', 'active')->first();
 
-            // Re-checked here, not just at settings-save time: DNS for a
-            // saved hostname can change between save and dispatch (a classic
-            // SSRF bypass via DNS rebinding), so a URL that was safe when a
-            // team configured it must still be safe right before we use it.
-            if (! SsrfGuard::isSafeUrl($url)) {
-                Log::warning('Form webhook dispatch blocked: target resolves to a non-public address', [
-                    'form_id' => $form->id,
-                    'url' => $url,
-                ]);
+        if (! $form || ! $submission || ! $integration) {
+            $delivery->update(['status' => FormDelivery::BLOCKED, 'last_error' => 'The integration is no longer active.']);
 
-                continue;
-            }
-
-            try {
-                Http::timeout(8)->withOptions(['allow_redirects' => false])->post($url, $payload);
-            } catch (Throwable $exception) {
-                report($exception);
-            }
+            return;
         }
+
+        $url = (string) $integration->url;
+        // Re-checked at send time and the connection pinned to the checked address (S-09):
+        // a DNS answer that changes between the check and the request cannot be used.
+        $target = SsrfGuard::pinnedTarget($url);
+
+        if ($target === null) {
+            Log::warning('Form webhook dispatch blocked: target resolves to a non-public address', ['form_id' => $form->id, 'url' => $url]);
+            $delivery->update(['status' => FormDelivery::BLOCKED, 'last_error' => 'The address is not a public internet address.']);
+
+            return;
+        }
+
+        $body = (string) json_encode($this->payload($form, $submission));
+        $timestamp = (string) now()->timestamp;
+        $headers = ['Content-Type' => 'application/json', 'User-Agent' => 'Dot.Forms-Webhook/1'];
+
+        // S-10: every delivery is signed, so the receiver can prove it came from here and
+        // refuse a replay older than a few minutes: HMAC-SHA256 over "{timestamp}.{body}".
+        if (filled($integration->signing_secret)) {
+            $headers['X-DotForms-Timestamp'] = $timestamp;
+            $headers['X-DotForms-Signature'] = 'v1='.hash_hmac('sha256', $timestamp.'.'.$body, (string) $integration->signing_secret);
+        }
+
+        $delivery->increment('attempts');
+
+        try {
+            $response = Http::timeout(8)
+                ->withOptions([
+                    'allow_redirects' => false,
+                    'curl' => [CURLOPT_RESOLVE => [$target['host'].':'.$target['port'].':'.(str_contains($target['ip'], ':') ? '['.$target['ip'].']' : $target['ip'])]],
+                ])
+                ->withHeaders($headers)
+                ->withBody($body, 'application/json')
+                ->post($url);
+        } catch (Throwable $exception) {
+            $delivery->update(['status' => FormDelivery::FAILED, 'last_error' => mb_substr(class_basename($exception).': '.$exception->getMessage(), 0, 250)]);
+
+            throw $exception;
+        }
+
+        if ($response->successful()) {
+            $delivery->update(['status' => FormDelivery::SENT, 'last_status_code' => $response->status(), 'last_error' => null, 'delivered_at' => now()]);
+
+            return;
+        }
+
+        $delivery->update(['status' => FormDelivery::FAILED, 'last_status_code' => $response->status(), 'last_error' => 'HTTP '.$response->status()]);
+
+        throw new \RuntimeException('Delivery answered HTTP '.$response->status());
     }
 
     protected function resolvedData(Form $form, FormSubmission $submission): array

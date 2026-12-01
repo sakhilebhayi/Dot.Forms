@@ -4,6 +4,7 @@ namespace App\Livewire\Forms;
 
 use App\Events\FormBuilderUpdated;
 use App\Models\Form;
+use App\Models\FormDelivery;
 use App\Models\FormIntegration;
 use App\Models\FormTemplate;
 use App\Models\FormUserRole;
@@ -1031,6 +1032,24 @@ class Builder extends Component
     public function getIntegrationsProperty(): Collection
     {
         return $this->form->integrations()->get()->keyBy('type');
+    }
+
+    /** EA-4 (E-08): delivered and failed pushes per integration over the last week. */
+    public function getDeliveryCountsProperty(): array
+    {
+        $counts = [];
+
+        FormDelivery::query()
+            ->where('form_id', $this->form->id)
+            ->where('created_at', '>=', now()->subDays(7))
+            ->selectRaw('integration_type, status, COUNT(*) as n')
+            ->groupBy('integration_type', 'status')
+            ->get()
+            ->each(function ($row) use (&$counts): void {
+                $counts[$row->integration_type][$row->status] = (int) $row->getAttribute('n');
+            });
+
+        return $counts;
     }
 
     public function approveIntegration(string $type): void

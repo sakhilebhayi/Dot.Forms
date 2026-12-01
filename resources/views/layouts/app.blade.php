@@ -39,6 +39,7 @@
             'team' => $team?->name,
             'links' => array_values(array_filter([
                 ['label' => 'Account', 'href' => route('profile.show'), 'current' => request()->routeIs('profile.show')],
+                ['label' => 'Notifications'.(($unreadCount = $user->unreadNotifications()->count()) > 0 ? ' ('.$unreadCount.')' : ''), 'href' => route('notifications'), 'current' => request()->routeIs('notifications')],
                 $team ? ['label' => 'Company settings', 'href' => route('teams.show', $team)] : null,
                 $team && ($user->ownsTeam($team) || $user->hasTeamPermission($team, 'delete'))
                     ? ['label' => "Respondents' data", 'href' => route('teams.forms.people', $team), 'current' => request()->routeIs('teams.forms.people')]

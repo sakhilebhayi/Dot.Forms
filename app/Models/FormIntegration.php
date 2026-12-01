@@ -4,7 +4,16 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Str;
 
+/**
+ * @property int $id
+ * @property int $form_id
+ * @property string $type
+ * @property string $url
+ * @property string $status
+ * @property string|null $signing_secret
+ */
 class FormIntegration extends Model
 {
     protected $fillable = [
@@ -13,7 +22,18 @@ class FormIntegration extends Model
 
     protected $casts = [
         'reviewed_at' => 'datetime',
+        // EA-4 (S-10): the key that signs this integration's deliveries, encrypted at rest.
+        'signing_secret' => 'encrypted',
     ];
+
+    protected $hidden = ['signing_secret'];
+
+    protected static function booted(): void
+    {
+        static::creating(function (FormIntegration $integration): void {
+            $integration->signing_secret ??= Str::random(48);
+        });
+    }
 
     public function form(): BelongsTo
     {
