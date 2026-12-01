@@ -6,13 +6,13 @@ name: CI
 # What gates and what only informs:
 #   gates:   the PHP test suite, Pint (code style), the frontend build and a
 #            check that the build's manifest contains every entry the views ask
-#            for (the missing-manifest 500 that broke the Dot.Projects login pages on 2026-10-17).
-#   informs: PHPStan, composer audit and npm audit, each its own job so a red
-#            one is visible by name. They are continue-on-error: a new advisory
-#            or a static-analysis finding must not stop an unrelated release
-#            (Dot.Agents sat red for a month when audits were blocking).
-#            Promote one to the gate by adding it to the gate's `needs` once it
-#            is clean and staying clean.
+#            for (the missing-manifest 500 that broke the Dot.Projects login pages on 2026-10-17),
+#            and, since EA-5 (S-08), composer audit and npm audit: both were clean
+#            when promoted, so a new advisory now stops the release until it is
+#            patched (Dependabot opens the update weekly) or consciously ignored.
+#   informs: PHPStan, its own job so a red one is visible by name. It is
+#            continue-on-error: level 5 still reports Eloquent property types
+#            on Livewire components.
 on:
   push:
     branches: [main]
@@ -131,10 +131,9 @@ jobs:
         run: vendor/bin/phpstan analyse --memory-limit=1G --no-progress --error-format=github
 
   composer-audit:
-    name: Composer audit (informational)
+    name: Composer audit
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    continue-on-error: true
     steps:
       - uses: actions/checkout@v4
       - uses: shivammathur/setup-php@v2
@@ -147,13 +146,9 @@ jobs:
         run: composer audit --locked --no-interaction
 
   npm-audit:
-    name: npm audit (informational)
+    name: npm audit
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    # Red today: tailwindcss 3 -> 4 and @tailwindcss/typography are major
-    # upgrades (dev-time build tooling only). Owner decision; see the PR that
-    # introduced this job.
-    continue-on-error: true
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -171,11 +166,12 @@ jobs:
     if: always()
     timeout-minutes: 5
     steps:
-      - name: Require tests and assets to have passed
+      - name: Require tests, assets and both audits to have passed
         run: |
           echo "tests:          ${{ needs.tests.result }}"
           echo "assets:         ${{ needs.assets.result }}"
           echo "phpstan:        ${{ needs.static-php.result }} (informational)"
-          echo "composer audit: ${{ needs.composer-audit.result }} (informational)"
-          echo "npm audit:      ${{ needs.npm-audit.result }} (informational)"
-          [ "${{ needs.tests.result }}" = "success" ] && [ "${{ needs.assets.result }}" = "success" ]
+          echo "composer audit: ${{ needs.composer-audit.result }}"
+          echo "npm audit:      ${{ needs.npm-audit.result }}"
+          [ "${{ needs.tests.result }}" = "success" ] && [ "${{ needs.assets.result }}" = "success" ] \
+            && [ "${{ needs.composer-audit.result }}" = "success" ] && [ "${{ needs.npm-audit.result }}" = "success" ]

@@ -5,6 +5,16 @@ use Monolog\Handler\StreamHandler;
 use Monolog\Handler\SyslogUdpHandler;
 use Monolog\Processor\PsrLogMessageProcessor;
 
+// EA-5 (O-04): in production the log rotates daily (14 files) and debug-level noise is not written, whatever LOG_STACK and LOG_LEVEL the
+// host's .env still carries from the old example (single, debug): one ever-growing laravel.log is how the disk fills. Local and testing are
+// untouched, and LOG_DAILY_DAYS changes the retention.
+$production = env('APP_ENV') === 'production';
+$logLevel = $production && strtolower((string) env('LOG_LEVEL', 'debug')) === 'debug' ? 'info' : env('LOG_LEVEL', 'debug');
+$logStack = array_map(
+    fn (string $channel) => $production && trim($channel) === 'single' ? 'daily' : trim($channel),
+    explode(',', (string) env('LOG_STACK', 'single')),
+);
+
 return [
 
     /*
@@ -54,21 +64,21 @@ return [
 
         'stack' => [
             'driver' => 'stack',
-            'channels' => explode(',', (string) env('LOG_STACK', 'single')),
+            'channels' => $logStack,
             'ignore_exceptions' => false,
         ],
 
         'single' => [
             'driver' => 'single',
             'path' => storage_path('logs/laravel.log'),
-            'level' => env('LOG_LEVEL', 'debug'),
+            'level' => $logLevel,
             'replace_placeholders' => true,
         ],
 
         'daily' => [
             'driver' => 'daily',
             'path' => storage_path('logs/laravel.log'),
-            'level' => env('LOG_LEVEL', 'debug'),
+            'level' => $logLevel,
             'days' => env('LOG_DAILY_DAYS', 14),
             'replace_placeholders' => true,
         ],

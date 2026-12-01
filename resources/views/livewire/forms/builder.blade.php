@@ -676,7 +676,7 @@
 
     <div wire:poll.30s="autoSave" class="hidden" aria-hidden="true"></div>
 
-    <script>
+    <script nonce="{{ \Illuminate\Support\Facades\Vite::cspNonce() }}">
     document.addEventListener('DOMContentLoaded', () => {
         if (!window.Echo) {
             // No Echo client (the frontend was built without VITE_REVERB_APP_KEY,
