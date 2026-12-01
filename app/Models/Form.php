@@ -102,6 +102,8 @@ class Form extends Model
 
     /**
      * Get all fields for the form.
+     *
+     * @return HasMany<FormField, $this>
      */
     public function fields(): HasMany
     {
@@ -110,6 +112,8 @@ class Form extends Model
 
     /**
      * Get all submissions for the form.
+     *
+     * @return HasMany<FormSubmission, $this>
      */
     public function submissions(): HasMany
     {
@@ -143,6 +147,13 @@ class Form extends Model
      */
     public function isApprover(User $user): bool
     {
+        // EA-1: every form-level right starts with membership of the form's team. A
+        // creator who left the company, or a form role pointing at an outsider, grants
+        // nothing.
+        if (! $this->team || ! $user->belongsToTeam($this->team)) {
+            return false;
+        }
+
         if ((int) $this->user_id === (int) $user->id || $user->ownsTeam($this->team)) {
             return true;
         }
@@ -152,6 +163,7 @@ class Form extends Model
         return $role === 'owner';
     }
 
+    /** @return HasMany<FormVersion, $this> */
     public function versions(): HasMany
     {
         return $this->hasMany(FormVersion::class);
@@ -177,6 +189,10 @@ class Form extends Model
 
     public function editableBy(User $user): bool
     {
+        if (! $this->team || ! $user->belongsToTeam($this->team)) {
+            return false;
+        }
+
         if ((int) $this->user_id === (int) $user->id || $user->ownsTeam($this->team)) {
             return true;
         }
@@ -188,6 +204,10 @@ class Form extends Model
 
     public function viewableSubmissionsBy(User $user): bool
     {
+        if (! $this->team || ! $user->belongsToTeam($this->team)) {
+            return false;
+        }
+
         if ($this->editableBy($user)) {
             return true;
         }
@@ -195,6 +215,43 @@ class Form extends Model
         $role = $this->userRoles()->where('user_id', $user->id)->value('role');
 
         return in_array($role, ['viewer'], true);
+    }
+
+    /**
+     * EA-1 (S-04): who may READ this form's copies (team owner, admin/editor/viewer team
+     * roles, or a form role). Re-checked on every desk request, not only at mount.
+     */
+    public function canViewSubmissionsBy(User $user): bool
+    {
+        if (! $this->team || ! $user->belongsToTeam($this->team)) {
+            return false;
+        }
+
+        return $user->can('canViewSubmissions', $this->team) || $this->viewableSubmissionsBy($user);
+    }
+
+    /**
+     * EA-1 (S-04): who may CHANGE copies -- status, stamp, assignment, note, delete.
+     * Team owner and the team roles that may edit forms (admin, editor), or a form
+     * role of owner/editor. Viewers read only.
+     */
+    public function canManageSubmissionsBy(User $user): bool
+    {
+        if (! $this->team || ! $user->belongsToTeam($this->team)) {
+            return false;
+        }
+
+        return $user->can('canEditForm', $this->team) || $this->editableBy($user);
+    }
+
+    /**
+     * EA-1 (S-03): who may grant or remove form roles. Only an approver (the form's
+     * creator, the team owner, or a form owner) -- and only the team owner or the
+     * form's creator may hand out the owner role itself.
+     */
+    public function canManageRolesBy(User $user): bool
+    {
+        return $this->isApprover($user);
     }
 
     public function availableCollaborators(): Collection

@@ -6,11 +6,13 @@ use App\Exports\FormSubmissionsExport;
 use App\Models\Form;
 use App\Models\FormSubmission;
 use App\Models\Team;
+use App\Support\AnswerFormatter;
 use App\Support\FieldTypes;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
 use Livewire\Attributes\Layout;
+use Livewire\Attributes\Locked;
 use Livewire\Attributes\Url;
 use Livewire\Component;
 use Livewire\WithPagination;
@@ -21,8 +23,10 @@ class Submissions extends Component
 {
     use WithPagination;
 
+    #[Locked]
     public Team $team;
 
+    #[Locked]
     public Form $form;
 
     /**
@@ -40,6 +44,7 @@ class Submissions extends Component
 
     public bool $showDetailModal = false;
 
+    #[Locked]
     public ?FormSubmission $activeSubmission = null;
 
     /** The desk (R-30 Phase 4): filter by working state; edit note on the open copy. */
@@ -49,6 +54,8 @@ class Submissions extends Component
 
     public function setStatus(int $submissionId, string $status): void
     {
+        $this->authorizeManage();
+
         if (! in_array($status, FormSubmission::STATUSES, true)) {
             return;
         }
@@ -67,6 +74,8 @@ class Submissions extends Component
      */
     public function decide(int $submissionId, ?string $decision): void
     {
+        $this->authorizeManage();
+
         if ($decision !== null && ! in_array($decision, FormSubmission::DECISIONS, true)) {
             return;
         }
@@ -84,6 +93,8 @@ class Submissions extends Component
 
     public function assign(int $submissionId, ?int $userId): void
     {
+        $this->authorizeManage();
+
         // Only someone on this team may hold a copy.
         if ($userId !== null && ! $this->team->users->contains('id', $userId) && $this->team->user_id !== $userId) {
             return;
@@ -98,6 +109,8 @@ class Submissions extends Component
 
     public function saveNote(): void
     {
+        $this->authorizeManage();
+
         if (! $this->activeSubmission) {
             return;
         }
@@ -112,26 +125,56 @@ class Submissions extends Component
     }
 
     /** @return array<int, string> id => name, the people a copy can be assigned to */
-    public function assignees(): array
+    protected function assignees(): array
     {
         return $this->team->allUsers()->pluck('name', 'id')->all();
     }
 
     public function mount(Team $team, Form $form): void
     {
-        Gate::authorize('view', $team);
+        $this->team = $team;
+        $this->form = $form;
+        $this->authorizeView();
 
-        $form->assertBelongsToTeam($team);
+        $this->form->load('fields');
+        $this->selectedFieldIds = $this->collectableFields()->pluck('id')->all();
+    }
 
+    /**
+     * EA-1 (S-05): every later request re-checks access. A Livewire snapshot never
+     * expires, so a member removed from the company must not keep reading or acting
+     * through a page they opened before.
+     */
+    public function hydrate(): void
+    {
+        $this->authorizeView();
+    }
+
+    /** Read access to this form's copies, from fresh database state. */
+    protected function authorizeView(): void
+    {
         $user = Auth::user();
 
-        if (! $user || (! Gate::forUser($user)->allows('canViewSubmissions', $team) && ! $form->viewableSubmissionsBy($user))) {
-            abort(403);
-        }
+        abort_unless($user !== null, 403);
+        Gate::forUser($user)->authorize('view', $this->team);
+        $this->form->assertBelongsToTeam($this->team);
 
-        $this->team = $team;
-        $this->form = $form->load('fields');
-        $this->selectedFieldIds = $this->collectableFields()->pluck('id')->all();
+        abort_unless($this->form->canViewSubmissionsBy($user), 403);
+    }
+
+    /** Changing copies is for admins, editors and form owners/editors; viewers read only (S-04). */
+    protected function authorizeManage(): void
+    {
+        $this->authorizeView();
+
+        abort_unless($this->form->canManageSubmissionsBy(Auth::user()), 403);
+    }
+
+    protected function canManage(): bool
+    {
+        $user = Auth::user();
+
+        return $user !== null && $this->form->canManageSubmissionsBy($user);
     }
 
     public function updatingStatusFilter(): void
@@ -164,6 +207,8 @@ class Submissions extends Component
 
     public function deleteSelected(): void
     {
+        $this->authorizeManage();
+
         $ids = array_values(array_unique(array_map('intval', $this->selectedSubmissionIds)));
 
         if ($ids === []) {
@@ -178,6 +223,8 @@ class Submissions extends Component
 
     public function exportCsv()
     {
+        $this->authorizeView();
+
         return Excel::download(
             new FormSubmissionsExport($this->form->fresh('fields'), $this->effectiveFieldIds()),
             'form-'.$this->form->id.'-submissions.csv',
@@ -187,6 +234,8 @@ class Submissions extends Component
 
     public function exportExcel()
     {
+        $this->authorizeView();
+
         if (! extension_loaded('zip')) {
             session()->flash('status', 'XLSX export requires the PHP zip extension. Exporting CSV instead.');
 
@@ -202,6 +251,8 @@ class Submissions extends Component
 
     public function exportUserData(int $submissionId)
     {
+        $this->authorizeView();
+
         $submission = $this->form->submissions()->findOrFail($submissionId);
 
         if (! $submission->user_id) {
@@ -251,34 +302,15 @@ class Submissions extends Component
     }
 
     /** The fields that can hold an answer: structural page breaks never show as columns. */
-    public function collectableFields()
+    protected function collectableFields()
     {
         return $this->form->fields->filter(fn ($field) => FieldTypes::collectsAnswer($field->type))->values();
     }
 
-    public function fieldValue(FormSubmission $submission, int $fieldId): string
-    {
-        $value = $submission->data[$fieldId] ?? null;
-
-        if (is_bool($value)) {
-            return $value ? 'Yes' : 'No';
-        }
-
-        if (is_array($value)) {
-            if (array_is_list($value)) {
-                return implode(', ', array_map('strval', $value));
-            }
-
-            return collect($value)->map(fn ($v, $k) => $k.': '.$v)->implode('; ');
-        }
-
-        return (string) ($value ?? '');
-    }
-
     /**
-     * @return array<int, string>
+     * @return array<string, string>
      */
-    public function activeSubmissionRows(): array
+    protected function activeSubmissionRows(): array
     {
         if (! $this->activeSubmission) {
             return [];
@@ -287,7 +319,7 @@ class Submissions extends Component
         $rows = [];
 
         foreach ($this->collectableFields() as $field) {
-            $rows[$field->label] = $this->fieldValue($this->activeSubmission, (int) $field->id);
+            $rows[$field->label] = AnswerFormatter::format($this->activeSubmission->data[$field->id] ?? null);
         }
 
         $rows['Submitted At'] = optional($this->activeSubmission->submitted_at)?->toDateTimeString() ?? '';
@@ -312,8 +344,15 @@ class Submissions extends Component
 
     public function render()
     {
+        $fields = $this->collectableFields();
+
         return view('livewire.forms.submissions', [
             'submissions' => $this->submissions(),
+            'fields' => $fields,
+            'shownFields' => $fields->whereIn('id', $this->selectedFieldIds)->values(),
+            'assignees' => $this->assignees(),
+            'activeRows' => $this->activeSubmissionRows(),
+            'canManage' => $this->canManage(),
         ]);
     }
 }

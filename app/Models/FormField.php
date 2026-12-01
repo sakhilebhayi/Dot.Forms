@@ -8,6 +8,16 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
+/**
+ * @property int $id
+ * @property int $form_id
+ * @property string $type
+ * @property string $label
+ * @property string|null $placeholder
+ * @property array<string, mixed>|null $options
+ * @property array<int, string>|null $validation_rules
+ * @property int $order
+ */
 class FormField extends Model
 {
     use HasFactory;

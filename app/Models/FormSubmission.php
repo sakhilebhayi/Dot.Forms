@@ -8,6 +8,9 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Carbon;
 
 /**
+ * @property int $id
+ * @property int $form_id
+ * @property Carbon|null $created_at
  * @property Carbon|null $submitted_at
  * @property Carbon|null $decided_at
  * @property string|null $decision
@@ -59,12 +62,14 @@ class FormSubmission extends Model
     /** The desk's approval stamp outcomes (R-30 leftovers). */
     public const DECISIONS = ['approved', 'rejected'];
 
-    public function assignee()
+    /** @return BelongsTo<User, $this> */
+    public function assignee(): BelongsTo
     {
         return $this->belongsTo(User::class, 'assigned_to');
     }
 
-    public function decider()
+    /** @return BelongsTo<User, $this> */
+    public function decider(): BelongsTo
     {
         return $this->belongsTo(User::class, 'decided_by');
     }

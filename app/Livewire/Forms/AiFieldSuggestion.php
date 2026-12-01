@@ -112,6 +112,14 @@ class AiFieldSuggestion extends Component
         $this->form->refresh();
     }
 
+    /** EA-1 (S-05): re-check access on every request, not only when the page first loads. */
+    public function hydrate(): void
+    {
+        Gate::authorize('view', $this->team);
+        Gate::authorize('canEditForm', $this->team);
+        $this->form->assertBelongsToTeam($this->team);
+    }
+
     public function render()
     {
         return view('livewire.forms.ai-field-suggestion');

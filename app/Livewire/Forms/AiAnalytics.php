@@ -58,6 +58,14 @@ class AiAnalytics extends Component
         ]);
     }
 
+    /** EA-1 (S-05): re-check access on every request, not only when the page first loads. */
+    public function hydrate(): void
+    {
+        Gate::authorize('view', $this->team);
+        Gate::authorize('canViewSubmissions', $this->team);
+        $this->form->assertBelongsToTeam($this->team);
+    }
+
     public function render()
     {
         return view('livewire.forms.ai-analytics');

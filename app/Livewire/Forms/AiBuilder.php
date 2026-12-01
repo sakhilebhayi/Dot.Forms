@@ -170,6 +170,13 @@ class AiBuilder extends Component
         return $slug;
     }
 
+    /** EA-1 (S-05): re-check access on every request, not only when the page first loads. */
+    public function hydrate(): void
+    {
+        Gate::authorize('view', $this->team);
+        Gate::authorize('canCreateForm', $this->team);
+    }
+
     public function render()
     {
         return view('livewire.forms.ai-builder');

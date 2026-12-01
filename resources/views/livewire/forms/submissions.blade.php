@@ -8,7 +8,9 @@
         <a href="{{ route('teams.forms.ai-analytics', ['team' => $team, 'form' => $form]) }}" class="cb-btn cb-btn--quiet">AI summary</a>
         <button wire:click="exportCsv" class="cb-btn">Export CSV</button>
         <button wire:click="exportExcel" class="cb-btn">Export Excel</button>
-        <button wire:click="deleteSelected" wire:confirm="Delete selected submissions?" class="cb-btn cb-btn--quiet" style="color:var(--cb-stamp-red)">Delete Selected</button>
+        @if ($canManage)
+            <button wire:click="deleteSelected" wire:confirm="Delete selected submissions?" class="cb-btn cb-btn--quiet" style="color:var(--cb-stamp-red)">Delete Selected</button>
+        @endif
     </div>
 
     @if (session('status'))
@@ -32,7 +34,7 @@
         <div style="grid-column:1 / -1;">
             <span class="cb-label">Visible columns</span>
             <div style="display:flex;flex-wrap:wrap;gap:8px 18px;">
-                @foreach ($this->collectableFields() as $field)
+                @foreach ($fields as $field)
                     <label class="cb-check">
                         <input type="checkbox" wire:model.live="selectedFieldIds" value="{{ $field->id }}">
                         {{ $field->label }}
@@ -54,7 +56,7 @@
                     <th>Status</th>
                     <th>Held by</th>
                     <th>Verdict</th>
-                    @foreach ($this->collectableFields()->whereIn('id', $selectedFieldIds) as $field)
+                    @foreach ($shownFields as $field)
                         <th>{{ $field->label }}</th>
                     @endforeach
                     <th class="cb-actcell">Action</th>
@@ -67,31 +69,41 @@
                         <td class="cb-copyno"><span class="cb-mono">FRM-{{ str_pad((string) $form->id, 3, '0', STR_PAD_LEFT) }}/{{ $submission->id }}</span></td>
                         <td class="cb-dim cb-when" data-label="Submitted">{{ optional($submission->submitted_at)->diffForHumans() }}</td>
                         <td data-label="Status">
+                            @if ($canManage)
                             <select class="cb-select cb-select--cell" aria-label="Status of copy {{ $submission->id }}" wire:change="setStatus({{ $submission->id }}, $event.target.value)">
                                 @foreach (\App\Models\FormSubmission::STATUS_LABELS as $value => $label)
                                     <option value="{{ $value }}" @selected($submission->status === $value)>{{ $label }}</option>
                                 @endforeach
                             </select>
+                            @else
+                                {{ \App\Models\FormSubmission::STATUS_LABELS[$submission->status] ?? $submission->status }}
+                            @endif
                         </td>
                         <td data-label="Held by">
+                            @if ($canManage)
                             <select class="cb-select cb-select--cell" aria-label="Assignee of copy {{ $submission->id }}" wire:change="assign({{ $submission->id }}, $event.target.value || null)">
                                 <option value="">Nobody</option>
-                                @foreach ($this->assignees() as $userId => $userName)
+                                @foreach ($assignees as $userId => $userName)
                                     <option value="{{ $userId }}" @selected($submission->assigned_to === $userId)>{{ $userName }}</option>
                                 @endforeach
                             </select>
+                            @else
+                                {{ $assignees[$submission->assigned_to] ?? 'Nobody' }}
+                            @endif
                         </td>
                         <td class="cb-verdict" data-label="Verdict">
                             @if ($submission->decision)
                                 <span class="cb-stamp @if ($submission->decision === 'approved') cb-stamp--ok @endif cb-stamp--landed" title="{{ $submission->decider?->name }} · {{ optional($submission->decided_at)?->format('j M Y, H:i') }}">{{ strtoupper($submission->decision) }}</span>
+                                @if ($canManage)
                                 <button type="button" class="cb-btn cb-btn--quiet cb-btn--sm" wire:click="decide({{ $submission->id }}, null)" aria-label="Lift the stamp on copy {{ $submission->id }}" title="Lift the stamp">↺</button>
-                            @else
+                                @endif
+                            @elseif ($canManage)
                                 <button type="button" class="cb-btn cb-btn--quiet cb-btn--sm" style="color:var(--cb-stamp-green);" wire:click="decide({{ $submission->id }}, 'approved')">Approve</button>
                                 <button type="button" class="cb-btn cb-btn--quiet cb-btn--sm" style="color:var(--cb-stamp-red);" wire:click="decide({{ $submission->id }}, 'rejected')">Reject</button>
                             @endif
                         </td>
-                        @foreach ($this->collectableFields()->whereIn('id', $selectedFieldIds) as $field)
-                            <td class="cb-fieldval" data-label="{{ $field->label }}">{{ $this->fieldValue($submission, (int) $field->id) }}</td>
+                        @foreach ($shownFields as $field)
+                            <td class="cb-fieldval" data-label="{{ $field->label }}">{{ \App\Support\AnswerFormatter::format($submission->data[$field->id] ?? null) }}</td>
                         @endforeach
                         <td class="cb-actcell"><button wire:click="viewSubmission({{ $submission->id }})" class="cb-btn cb-btn--quiet cb-btn--sm">Open the copy</button></td>
                     </tr>
@@ -119,15 +131,17 @@
                     @if ($activeSubmission->decision)
                         <span class="cb-stamp @if ($activeSubmission->decision === 'approved') cb-stamp--ok @endif cb-stamp--landed">{{ strtoupper($activeSubmission->decision) }}</span>
                         <span class="cb-dim" style="font-size:12.5px;color:var(--cb-muted);">by {{ $activeSubmission->decider?->name ?? 'someone no longer on the team' }} · {{ optional($activeSubmission->decided_at)?->format('j M Y, H:i') }}</span>
+                        @if ($canManage)
                         <button type="button" class="cb-btn cb-btn--quiet cb-btn--sm" wire:click="decide({{ $activeSubmission->id }}, null)">Lift the stamp</button>
-                    @else
+                        @endif
+                    @elseif ($canManage)
                         <button type="button" class="cb-btn cb-btn--sm" style="color:var(--cb-stamp-green);" wire:click="decide({{ $activeSubmission->id }}, 'approved')">Approve this copy</button>
                         <button type="button" class="cb-btn cb-btn--sm" style="color:var(--cb-stamp-red);" wire:click="decide({{ $activeSubmission->id }}, 'rejected')">Reject this copy</button>
                     @endif
                 </div>
             @endif
             <div style="display:grid;gap:12px;">
-                @foreach ($this->activeSubmissionRows() as $label => $value)
+                @foreach ($activeRows as $label => $value)
                     <div style="border:1px solid var(--cb-boxline);border-radius:2px;padding:10px 12px;position:relative;background:var(--cb-sheet);">
                         <p style="margin:0 0 3px;font-weight:600;font-size:13px;">{{ $label }}</p>
                         <p style="margin:0;color:var(--cb-ink);overflow-wrap:break-word;border-bottom:1px dotted var(--cb-boxline);padding-bottom:3px;">{{ $value !== '' ? $value : '—' }}</p>
@@ -137,7 +151,7 @@
         </x-slot>
 
         <x-slot name="footer">
-            @if ($activeSubmission)
+            @if ($activeSubmission && $canManage)
                 <div class="cb-modal-note">
                     <label class="cb-label" for="desk-note">Internal note (never shown to the respondent)</label>
                     <textarea id="desk-note" class="cb-textarea" rows="2" wire:model="noteDraft"></textarea>
