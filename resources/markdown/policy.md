@@ -1,4 +1,4 @@
-_Last updated: 7 August 2026_
+_Last updated: 1 December 2026_
 
 This Privacy Policy explains how **BluePin Inc** ("BluePin", "we", "us", "our"), the company responsible for Dot.Forms, collects, uses, stores, and shares personal information when you use Dot.Forms and the wider Dot Ecosystem it connects to. It is written to align with South Africa's **Protection of Personal Information Act 4 of 2013 ("POPIA")**.
 
@@ -23,7 +23,15 @@ Dot.Forms plays two different roles depending on whose data is involved, and thi
 
 ## 4. What we process on a team's behalf (form respondents)
 
-When you submit a response to a form built on Dot.Forms, we store the answers you provide, along with basic technical metadata (IP address, submission timestamp) used for spam and rate-limit protection. Some forms may also include an optional consent checkbox or quiz-style scoring, set up by the team that built the form. We process this data only as instructed by that team — we don't use it for our own marketing, and we don't sell it.
+When you submit a response to a form built on Dot.Forms, we store:
+
+- the answers you give, including any file you attach and any signature you draw;
+- the time you submitted, your IP address and your browser's identifier, used for spam and abuse protection. After 30 days the IP address is reduced to its network and the browser identifier is deleted;
+- if the form asks for consent, the time you gave it and the exact wording you agreed to.
+
+Files and signatures are kept in private storage and can only be downloaded by members of the team that owns the form who are allowed to read its responses; every download is recorded. While you fill in a form, your unsent answers may be kept in your own browser for up to a day so that a reload does not lose them; the form offers a link to forget them on a shared device.
+
+Some forms also use quiz-style scoring, set up by the team that built the form. We process this data only as instructed by that team: we don't use it for our own marketing, and we don't sell it.
 
 ## 5. AI-assisted features
 
@@ -45,11 +53,15 @@ When you use another Dot Ecosystem platform to sign in to Dot.Forms (or vice ver
 
 ## 8. Who can see your information
 
-Account and form-builder access is scoped to your team: every form belongs to a team, and every viewer, editor, or owner role is checked against team and per-form collaborator permissions before anything loads. Form response data is visible to the team that owns the form (and anyone they've granted a collaborator role to), and to any destination the team has configured to receive submissions (e.g. a Slack channel or CRM).
+Account and form-builder access is scoped to your team: every form belongs to a team, and every viewer, editor, or owner role is checked against team and per-form collaborator permissions before anything loads. Form response data is visible to the team that owns the form (and the team members it has given a role on that form), and to any destination the team has configured to receive submissions (e.g. a Slack channel or CRM). The form itself tells you when the team passes answers to connected services. Your IP address and browser are only sent to those services if the team switched that on. Exports, downloads, deletions and erasures of response data are recorded in an audit trail the team's owner can see.
 
 ## 9. How long we keep your information
 
-We keep your account, team, and form data for as long as your account or the relevant form is active. If you delete your account, or a team deletes a form, the associated data is removed, except where we're required by law to retain certain records for longer, or where a team has exported and retained a copy separately.
+We keep your account, team, and form data for as long as your account or the relevant form is active.
+
+For form responses, the team that owns the form decides how long they are kept: it can set a retention period on the form (the form then tells you, and older responses are deleted automatically, files and signatures included), or delete responses itself at any time. Deleting a response, a form, a team or an account deletes the response data and its files.
+
+Encrypted backups of the platform keep a copy of deleted data until they roll over, after which it is gone. Data a team has exported is outside our control.
 
 ## 10. Security
 
@@ -65,7 +77,7 @@ Subject to applicable law, you have the right to:
 - object to our processing of your personal information in certain circumstances; and
 - lodge a complaint with the Information Regulator of South Africa.
 
-If your request concerns a form response you submitted, we may need to direct you to the team that owns the form, since they are the responsible party for that data. To exercise any of these rights regarding your Dot.Forms account, contact privacy@infodot.co.za.
+If your request concerns a form response you submitted, contact the team that owns the form: it is the responsible party for that data. Dot.Forms gives every team a tool to find, export and erase one person's responses across all its forms. If you cannot reach the team, contact us and we will pass your request on. To exercise any of these rights regarding your Dot.Forms account, contact privacy@infodot.co.za.
 
 ## 12. Cookies
 

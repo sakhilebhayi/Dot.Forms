@@ -14,6 +14,7 @@ use App\Support\FormAvailability;
 use App\Support\Formula;
 use App\Support\HumanCheck;
 use App\Support\RespondentFiles;
+use App\Support\Retention;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -377,6 +378,12 @@ class PublicView extends Component
             'ip_address' => request()->ip(),
             'user_agent' => request()->userAgent(),
             'client_token' => preg_match('/^[0-9a-fA-F-]{16,64}$/', $this->clientToken) ? $this->clientToken : null,
+            // EA-3 (D-01): when, and to exactly which words, the respondent agreed.
+            // (consent was already required above: reaching here with the box on means it was given)
+            'consent_at' => ($this->form->settings['consent_required'] ?? false) ? now() : null,
+            'consent_text' => ($this->form->settings['consent_required'] ?? false)
+                ? mb_substr((string) ($this->form->settings['consent_label'] ?? 'I consent to processing my submitted data.'), 0, 255)
+                : null,
         ];
 
         // The response limit is checked and the copy written in ONE transaction, with the
@@ -423,6 +430,9 @@ class PublicView extends Component
         }
 
         app(FormSubmissionIntegrationDispatcher::class)->dispatch($this->form, $submission);
+
+        // EA-3 (D-02/D-05): the form's retention period, applied as it is used.
+        Retention::apply($this->form);
 
         $this->submitted = true;
         $this->receiptAt = $submission->submitted_at->format('j M Y, H:i');

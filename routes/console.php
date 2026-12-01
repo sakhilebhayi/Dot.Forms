@@ -29,6 +29,10 @@ Schedule::call(fn () => Cache::forever(SchedulerProbeController::SCHEDULER_KEY, 
 // the scheduler fires: only a worker that runs this can refresh the key.
 Schedule::job(new QueueHeartbeat)->everyFiveMinutes()->name('queue-heartbeat');
 
+// EA-3 (D-02/D-05): retention periods and device-data reduction. Also applied when a
+// form is used, so it holds while the essential-only cron order pauses this line.
+Schedule::command('forms:apply-retention')->dailyAt('03:10')->withoutOverlapping()->onOneServer();
+
 // Nightly copy of the SQLite file, which holds the only copy of this app's
 // data. The SQLite-backed Dot apps share one host, so each one backs up at its
 // own minute. No-op on other database drivers.

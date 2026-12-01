@@ -4,11 +4,14 @@ namespace App\Livewire\Forms;
 
 use App\Exports\FormSubmissionsExport;
 use App\Models\Form;
+use App\Models\FormAuditEvent;
 use App\Models\FormSubmission;
 use App\Models\Team;
 use App\Support\AnswerFormatter;
+use App\Support\AnswerSearch;
 use App\Support\FieldTypes;
 use App\Support\RespondentFiles;
+use App\Support\Retention;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
@@ -81,6 +84,8 @@ class Submissions extends Component
             return;
         }
 
+        FormAuditEvent::record((int) $this->team->id, (int) $this->form->id, 'copy.decided', ['submission_id' => $submissionId, 'decision' => $decision]);
+
         $this->form->submissions()->whereKey($submissionId)->update([
             'decision' => $decision,
             'decided_by' => $decision === null ? null : Auth::id(),
@@ -136,6 +141,8 @@ class Submissions extends Component
         $this->team = $team;
         $this->form = $form;
         $this->authorizeView();
+
+        Retention::apply($this->form);
 
         $this->form->load('fields');
         $this->selectedFieldIds = $this->collectableFields()->pluck('id')->all();
@@ -216,7 +223,9 @@ class Submissions extends Component
             return;
         }
 
-        $this->form->submissions()->whereIn('id', $ids)->delete();
+        // One by one, so each copy's files go too (EA-3, D-02); recorded (D-06).
+        $deleted = $this->form->submissions()->whereIn('id', $ids)->get()->each->delete()->count();
+        FormAuditEvent::record((int) $this->team->id, (int) $this->form->id, 'copies.deleted', ['count' => $deleted]);
         $this->selectedSubmissionIds = [];
 
         session()->flash('status', 'Selected submissions deleted.');
@@ -225,6 +234,7 @@ class Submissions extends Component
     public function exportCsv()
     {
         $this->authorizeView();
+        FormAuditEvent::record((int) $this->team->id, (int) $this->form->id, 'copies.exported', ['format' => 'csv']);
 
         return Excel::download(
             new FormSubmissionsExport($this->form->fresh('fields'), $this->effectiveFieldIds()),
@@ -242,6 +252,8 @@ class Submissions extends Component
 
             return $this->exportCsv();
         }
+
+        FormAuditEvent::record((int) $this->team->id, (int) $this->form->id, 'copies.exported', ['format' => 'xlsx']);
 
         return Excel::download(
             new FormSubmissionsExport($this->form->fresh('fields'), $this->effectiveFieldIds()),
@@ -329,6 +341,13 @@ class Submissions extends Component
             ];
         }
 
+        if ($this->activeSubmission->consent_at) {
+            $rows[] = [
+                'label' => 'Consent',
+                'value' => 'Given '.$this->activeSubmission->consent_at->toDateTimeString().' to: “'.$this->activeSubmission->consent_text.'”',
+                'url' => null,
+            ];
+        }
         $rows[] = ['label' => 'Submitted At', 'value' => optional($this->activeSubmission->submitted_at)?->toDateTimeString() ?? '', 'url' => null];
         $rows[] = ['label' => 'IP Address', 'value' => (string) ($this->activeSubmission->ip_address ?? ''), 'url' => null];
         $rows[] = ['label' => 'User Agent', 'value' => (string) ($this->activeSubmission->user_agent ?? ''), 'url' => null];
@@ -341,9 +360,7 @@ class Submissions extends Component
         return $this->form
             ->submissions()
             ->with('assignee', 'decider')
-            ->when($this->search !== '', function ($query): void {
-                $query->whereRaw('LOWER(data) like ?', ['%'.strtolower($this->search).'%']);
-            })
+            ->when($this->search !== '', fn ($query) => AnswerSearch::apply($query, $this->search))
             ->when($this->statusFilter !== 'all', fn ($query) => $query->where('status', $this->statusFilter))
             ->latest('submitted_at')
             ->paginate(15);

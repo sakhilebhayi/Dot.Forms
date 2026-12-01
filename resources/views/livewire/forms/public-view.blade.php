@@ -294,8 +294,23 @@
                     <span wire:loading.remove wire:target="submit">Submit</span>
                     <span wire:loading wire:target="submit">Lodging…</span>
                 </button>
-                <small>Your answers go to {{ $form->team?->name ?? 'the form owner' }} only.</small>
             </div>
+            @php
+                // EA-3 (D-04): who receives the answers, what else is recorded, for how long,
+                // and where the full notice is -- said on the document itself.
+                $owner = $form->team?->name ?? 'the form owner';
+                $sharesOnward = $form->integrations()->where('status', 'active')->exists();
+                $keepDays = (int) ($form->settings['retention_days'] ?? 0);
+                $noticeUrl = (string) ($form->settings['privacy_url'] ?? '');
+                $noticeUrl = \Illuminate\Support\Str::startsWith($noticeUrl, ['https://', 'http://']) ? $noticeUrl : route('policy.show');
+            @endphp
+            <p class="cb-help cb-doc__notice">
+                {{ $owner }} receives your answers{{ $sharesOnward ? ' and passes them to services it has connected' : '' }}.
+                With each copy Dot.Forms also records the time, your IP address and your browser (reduced after {{ (int) config('dotforms.forms.device_data_days', 30) }} days).
+                @if ($keepDays > 0) Your copy is deleted after {{ $keepDays }} days. @endif
+                <a href="{{ $noticeUrl }}" target="_blank" rel="noopener">Privacy notice</a>
+                · <button type="button" class="cb-linkbtn" x-on:click="try { localStorage.removeItem('dotforms-draft-' + @js($form->slug)); } catch (e) {} window.location.reload()">Forget my unsent answers on this device</button>
+            </p>
         </form>
     @endif
     </div>
@@ -313,8 +328,18 @@
     (() => {
         const draftKey = 'dotforms-draft-' + @js($form->slug);
 
+        // EA-3 (D-07): a draft older than a day is dropped, so the next person on a
+        // shared device does not find the last respondent's answers.
+        const maxAgeMs = 24 * 60 * 60 * 1000;
+
         try {
-            const saved = JSON.parse(localStorage.getItem(draftKey) || 'null');
+            const stored = JSON.parse(localStorage.getItem(draftKey) || 'null');
+            const fresh = stored && stored.savedAt && (Date.now() - stored.savedAt) < maxAgeMs;
+            const saved = fresh ? stored.answers : null;
+
+            if (stored && ! fresh) {
+                localStorage.removeItem(draftKey);
+            }
 
             if (saved && ! $wire.submitted) {
                 for (const [id, value] of Object.entries(saved)) {
@@ -341,7 +366,7 @@
                     snapshot[id] = value;
                 }
 
-                localStorage.setItem(draftKey, JSON.stringify(snapshot));
+                localStorage.setItem(draftKey, JSON.stringify({ savedAt: Date.now(), answers: snapshot }));
             } catch (e) {}
         };
 

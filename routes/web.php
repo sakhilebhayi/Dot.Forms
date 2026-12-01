@@ -15,6 +15,7 @@ use App\Livewire\Forms\AiAnalytics;
 use App\Livewire\Forms\AiBuilder;
 use App\Livewire\Forms\AiFieldSuggestion;
 use App\Livewire\Forms\Builder;
+use App\Livewire\Forms\People;
 use App\Livewire\Forms\PublicView;
 use App\Livewire\Forms\Submissions;
 use App\Livewire\Forms\Templates;
@@ -91,6 +92,9 @@ Route::middleware([
     Route::get('/teams/{team}/forms/{form}/copies/{submission}/files/{field}', RespondentFileController::class)
         ->whereNumber(['submission', 'field'])
         ->name('teams.forms.copies.file');
+
+    // EA-3 (D-03): find, export or erase one person's copies across the company.
+    Route::get('/teams/{team}/forms/people', People::class)->name('teams.forms.people');
 
     Route::get('/teams/{team}/forms/templates', Templates::class)
         ->name('teams.forms.templates');

@@ -17,6 +17,8 @@ return [
         'timezone' => env('DOTFORMS_TIMEZONE', 'Africa/Johannesburg'),
         // Copies one form accepts per hour across every address (0 = no ceiling).
         'max_copies_per_hour' => (int) env('DOTFORMS_MAX_COPIES_PER_HOUR', 300),
+        // EA-3 (D-05): full IP address and browser are kept this long, then reduced.
+        'device_data_days' => (int) env('DOTFORMS_DEVICE_DATA_DAYS', 30),
     ],
 
     'queues' => [
