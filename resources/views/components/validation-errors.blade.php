@@ -1,8 +1,8 @@
 @if ($errors->any())
-    <div {{ $attributes }}>
-        <div class="font-medium" style="color: #d2232a;">{{ __('Whoops! Something went wrong.') }}</div>
+    <div {{ $attributes->class(['cb-note', 'cb-note--bad']) }} role="alert">
+        <p class="cb-note__head">{{ __('Something needs another look.') }}</p>
 
-        <ul class="mt-3 list-disc list-inside text-sm" style="color: #d2232a;">
+        <ul class="cb-note__list">
             @foreach ($errors->all() as $error)
                 <li>{{ $error }}</li>
             @endforeach

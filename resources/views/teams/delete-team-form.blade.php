@@ -1,40 +1,40 @@
 <x-action-section>
     <x-slot name="title">
-        {{ __('Delete Team') }}
+        {{ __('Delete company') }}
     </x-slot>
 
     <x-slot name="description">
-        {{ __('Permanently delete this team.') }}
+        {{ __('Close this company and everything in its book.') }}
     </x-slot>
 
     <x-slot name="content">
-        <div class="max-w-xl text-sm text-gray-600">
-            {{ __('Once a team is deleted, all of its resources and data will be permanently deleted. Before deleting this team, please download any data or information regarding this team that you wish to retain.') }}
-        </div>
+        <p class="cb-help">
+            {{ __('Once a company is deleted, all of its forms, copies and files are permanently deleted. Before deleting it, download any copies you wish to keep.') }}
+        </p>
 
-        <div class="mt-5">
+        <div>
             <x-danger-button wire:click="$toggle('confirmingTeamDeletion')" wire:loading.attr="disabled">
-                {{ __('Delete Team') }}
+                {{ __('Delete company') }}
             </x-danger-button>
         </div>
 
-        <!-- Delete Team Confirmation Modal -->
         <x-confirmation-modal wire:model.live="confirmingTeamDeletion">
             <x-slot name="title">
-                {{ __('Delete Team') }}
+                {{ __('Delete company') }}
             </x-slot>
 
             <x-slot name="content">
-                {{ __('Are you sure you want to delete this team? Once a team is deleted, all of its resources and data will be permanently deleted.') }}
+                <p><span class="cb-stamp">{{ __('CANNOT BE UNDONE') }}</span></p>
+                <p>{{ __('Are you sure you want to delete this company? All of its forms, copies and files will be permanently deleted.') }}</p>
             </x-slot>
 
             <x-slot name="footer">
                 <x-secondary-button wire:click="$toggle('confirmingTeamDeletion')" wire:loading.attr="disabled">
-                    {{ __('Cancel') }}
+                    {{ __('Keep the company') }}
                 </x-secondary-button>
 
-                <x-danger-button class="ms-3" wire:click="deleteTeam" wire:loading.attr="disabled">
-                    {{ __('Delete Team') }}
+                <x-danger-button wire:click="deleteTeam" wire:loading.attr="disabled">
+                    {{ __('Delete company for good') }}
                 </x-danger-button>
             </x-slot>
         </x-confirmation-modal>

@@ -1,10 +1,14 @@
 <div x-data="{
     dragging: null,
     canvasW: 'desk',
+    said: '',
+    // EA-7 (A-03): the status line for what a keyboard or screen-reader user cannot see happen.
+    say(message) { this.said = ''; this.$nextTick(() => { this.said = message; }); },
     collectKeys() {
         return Array.from(this.$refs.fieldList.querySelectorAll('[data-key]')).map((el) => el.dataset.key);
     }
 }">
+    <p class="cb-sr" role="status" aria-live="polite" x-text="said"></p>
     @php $serial = 'FRM-' . str_pad((string) $form->id, 3, '0', STR_PAD_LEFT); @endphp
 
     <div class="cb-pagehead">
@@ -16,7 +20,7 @@
             </p>
         </div>
         <a href="{{ $submissionsUrl }}" class="cb-btn cb-btn--quiet">Copies</a>
-        <a href="{{ $previewUrl }}" target="_blank" class="cb-btn cb-btn--quiet">Preview</a>
+        <a href="{{ $previewUrl }}" target="_blank" rel="noopener" class="cb-btn cb-btn--quiet" aria-label="Preview, opens in a new tab">Preview</a>
         <a href="{{ $aiSuggestionsUrl }}" class="cb-btn cb-btn--quiet">AI fields</a>
         <a href="{{ $aiAnalyticsUrl }}" class="cb-btn cb-btn--quiet">AI summary</a>
         <span class="cb-serial" aria-live="polite" style="align-self:center;">
@@ -47,11 +51,12 @@
     <div class="cb-press cb-press--canvas">
         {{-- the type tray --}}
         <div>
+            <a href="#fb-form-title" class="cb-skip" x-on:click.prevent="document.getElementById('fb-form-title')?.focus()">Skip the type tray and go to the sheet</a>
             @foreach (\App\Support\FieldTypes::groups() as $groupLabel => $groupTypes)
                 <h3 class="cb-colhead" @if (! $loop->first) style="margin-top:16px;" @endif>{{ $groupLabel }}</h3>
                 <div class="cb-tray">
                     @foreach ($groupTypes as $type)
-                        <button wire:click="addField('{{ $type }}')" type="button">
+                        <button wire:click="addField('{{ $type }}')" type="button" x-on:click="say(@js(\App\Support\FieldTypes::label($type).' added at the end of the sheet'))">
                             <span class="cb-mark">{{ \App\Support\FieldTypes::mark($type) }}</span>
                             {{ \App\Support\FieldTypes::label($type) }}
                         </button>
@@ -105,7 +110,7 @@
                     <div x-ref="fieldList">
                         @php $qNo = 0; @endphp
                         @forelse ($fields as $index => $field)
-                            <button type="button" class="cb-insert" wire:click="insertFieldAt({{ $index }})" aria-label="Insert an element here"><span>+</span></button>
+                            <button type="button" class="cb-insert" wire:click="insertFieldAt({{ $index }})" aria-label="Insert an element before element {{ $index + 1 }}"><span>+</span></button>
                             <div
                                 class="cb-el @if ($editingFieldIndex === $index) cb-el--sel @endif"
                                 wire:key="builder-field-{{ $field['key'] }}"
@@ -128,7 +133,7 @@
                                     dragging = null;
                                 "
                                 wire:click="selectField({{ $index }})"
-                                role="button" tabindex="0" @keydown.enter.self="$wire.selectField({{ $index }})"
+                                role="button" tabindex="0" aria-pressed="{{ $editingFieldIndex === $index ? 'true' : 'false' }}" @keydown.enter.self.prevent="$wire.selectField({{ $index }}); say(@js('Editing '.($field['label'] ?: \App\Support\FieldTypes::label($field['type'])).'. Its settings are in the panel after the sheet.'))" @keydown.space.self.prevent="$wire.selectField({{ $index }}); say(@js('Editing '.($field['label'] ?: \App\Support\FieldTypes::label($field['type'])).'. Its settings are in the panel after the sheet.'))"
                                 aria-label="Edit: {{ $field['label'] ?: \App\Support\FieldTypes::label($field['type']) }}"
                             >
                                 @if ($editingFieldIndex === $index)
@@ -137,6 +142,7 @@
                                         <button type="button" wire:click.stop="moveFieldDown({{ $index }})" aria-label="Move down" @if ($index === count($fields) - 1) disabled @endif>↓</button>
                                         <button type="button" wire:click.stop="duplicateField({{ $index }})" aria-label="Duplicate">⧉</button>
                                         <button type="button" class="cb-danger" wire:click.stop="removeField({{ $index }})" aria-label="Remove">✕</button>
+                                        <a href="#fb-props" class="cb-skip" x-on:click.prevent.stop="$refs.props.focus()">Go to the settings for this element</a>
                                     </div>
                                 @endif
                                 @include('livewire.forms.partials.element-canvas', ['field' => $field, 'qNo' => \App\Support\FieldTypes::collectsAnswer($field['type']) ? ++$qNo : null])
@@ -153,7 +159,7 @@
             </div>
         </div>
 
-        <div class="cb-props @if ($editingFieldIndex !== null) cb-props--editing @endif">
+        <div id="fb-props" tabindex="-1" x-ref="props" class="cb-props @if ($editingFieldIndex !== null) cb-props--editing @endif">
             @if ($editingFieldIndex !== null && isset($fields[$editingFieldIndex]))
                 @php $sel = $fields[$editingFieldIndex]; @endphp
                 {{-- Keyed by the element, not the index: when the selection moves or

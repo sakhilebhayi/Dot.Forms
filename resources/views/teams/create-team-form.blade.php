@@ -1,36 +1,36 @@
 <x-form-section submit="createTeam">
     <x-slot name="title">
-        {{ __('Team Details') }}
+        {{ __('Company details') }}
     </x-slot>
 
     <x-slot name="description">
-        {{ __('Create a new team to collaborate with others on projects.') }}
+        {{ __('Create a new company to keep a separate book of forms with other people.') }}
     </x-slot>
 
     <x-slot name="form">
-        <div class="col-span-6">
-            <x-label value="{{ __('Team Owner') }}" />
-
-            <div class="flex items-center mt-2">
-                <img class="size-12 rounded-full object-cover" src="{{ $this->user->profile_photo_url }}" alt="{{ $this->user->name }}">
-
-                <div class="ms-4 leading-tight">
-                    <div class="text-gray-900">{{ $this->user->name }}</div>
-                    <div class="text-gray-700 text-sm">{{ $this->user->email }}</div>
-                </div>
+        <dl class="cb-facts">
+            <div>
+                <dt>{{ __('Owner') }}</dt>
+                <dd class="cb-roll__who">
+                    <x-monogram :name="$this->user->name" large />
+                    <span>
+                        <span class="cb-roll__name">{{ $this->user->name }}</span><br>
+                        <span class="cb-roll__sub">{{ $this->user->email }}</span>
+                    </span>
+                </dd>
             </div>
-        </div>
+        </dl>
 
-        <div class="col-span-6 sm:col-span-4">
-            <x-label for="name" value="{{ __('Team Name') }}" />
-            <x-input id="name" type="text" class="mt-1 block w-full" wire:model="state.name" autofocus />
-            <x-input-error for="name" class="mt-2" />
+        <div class="cb-field">
+            <x-label for="name" value="{{ __('Company name') }}" />
+            <x-input id="name" type="text" wire:model="state.name" autofocus />
+            <x-input-error for="name" />
         </div>
     </x-slot>
 
     <x-slot name="actions">
         <x-button>
-            {{ __('Create') }}
+            {{ __('Create company') }}
         </x-button>
     </x-slot>
 </x-form-section>

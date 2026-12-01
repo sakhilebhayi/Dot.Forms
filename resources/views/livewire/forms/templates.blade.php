@@ -24,8 +24,8 @@
                         </span>
                         <span class="cb-dim">{{ count($template->payload['fields'] ?? []) }} {{ Str::plural('field', count($template->payload['fields'] ?? [])) }}</span>
                         <span style="display:flex;gap:6px;justify-content:flex-end;">
-                            <button class="cb-btn cb-btn--primary cb-btn--sm" wire:click="useTeamTemplate({{ $template->id }})">Use it</button>
-                            <button class="cb-btn cb-btn--quiet cb-btn--sm" style="color:var(--cb-stamp-red)" wire:click="deleteTeamTemplate({{ $template->id }})" wire:confirm="Remove this template? Forms already made from it are untouched.">Remove</button>
+                            <button class="cb-btn cb-btn--primary cb-btn--sm" wire:click="useTeamTemplate({{ $template->id }})" aria-label="Use it: the {{ $template->name }} template">Use it</button>
+                            <button class="cb-btn cb-btn--quiet cb-btn--sm" style="color:var(--cb-stamp-red)" wire:click="deleteTeamTemplate({{ $template->id }})" aria-label="Remove the {{ $template->name }} template" wire:confirm="Remove this template? Forms already made from it are untouched.">Remove</button>
                         </span>
                     </div>
                 @endforeach
@@ -45,7 +45,7 @@
                         </span>
                         <span class="cb-dim">{{ count($template['fields']) }} {{ Str::plural('field', count($template['fields'])) }}</span>
                         <span style="display:flex;justify-content:flex-end;">
-                            <button class="cb-btn cb-btn--primary cb-btn--sm" wire:click="useTemplate('{{ $slug }}')">Use it</button>
+                            <button class="cb-btn cb-btn--primary cb-btn--sm" wire:click="useTemplate('{{ $slug }}')" aria-label="Use it: the {{ $template['name'] }} template">Use it</button>
                         </span>
                     </div>
                 @endforeach

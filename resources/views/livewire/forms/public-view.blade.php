@@ -170,11 +170,11 @@
 
     @if ($isConversational && $renderFields->count() > 1)
         <div class="cb-progress" role="progressbar" aria-label="Form progress" aria-valuemin="1" aria-valuemax="{{ $renderFields->count() }}" x-bind:aria-valuenow="step + 1" x-show="!submitted">
-            <div class="cb-progress__fill" x-bind:style="'width: ' + (((step + 1) / total) * 100) + '%'"></div>
+            <div class="cb-progress__fill" x-bind:style="'transform: scaleX(' + ((step + 1) / total) + ')'"></div>
         </div>
     @elseif ($pageCount > 1)
         <div class="cb-progress" role="progressbar" aria-label="Form progress" aria-valuemin="1" aria-valuemax="{{ $pageCount }}" x-bind:aria-valuenow="page + 1" x-show="!showAll && !submitted">
-            <div class="cb-progress__fill" x-bind:style="'width: ' + (((page + 1) / pages) * 100) + '%'"></div>
+            <div class="cb-progress__fill" x-bind:style="'transform: scaleX(' + ((page + 1) / pages) + ')'"></div>
         </div>
     @endif
 
@@ -309,7 +309,7 @@
                 With each copy Dot.Forms also records the time, your IP address and your browser (reduced after {{ (int) config('dotforms.forms.device_data_days', 30) }} days).
                 @if ($keepDays > 0) Your copy is deleted after {{ $keepDays }} days. @endif
                 <a href="{{ $noticeUrl }}" target="_blank" rel="noopener">Privacy notice</a>
-                · <button type="button" class="cb-linkbtn" x-on:click="try { localStorage.removeItem('dotforms-draft-' + @js($form->slug)); } catch (e) {} window.location.reload()">Forget my unsent answers on this device</button>
+                · <button type="button" class="cb-linkbtn" x-on:click="(() => { try { localStorage.removeItem('dotforms-draft-' + @js($form->slug)); } catch (e) {} window.location.reload(); })()">Forget my unsent answers on this device</button>
             </p>
         </form>
     @endif

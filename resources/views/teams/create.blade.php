@@ -1,12 +1,13 @@
-<x-app-layout>
-    <x-slot name="header">
-        <h2 class="font-semibold text-xl text-gray-800 leading-tight">
-            {{ __('Create Team') }}
-        </h2>
-    </x-slot>
+<x-app-layout title="New company">
+    <div class="cb-page--narrow">
+        <header class="cb-pagehead">
+            <div>
+                <h1 class="cb-h1">New company</h1>
+                <p class="cb-sub">A company holds its own book of forms and its own people.</p>
+            </div>
+        </header>
 
-    <div>
-        <div class="max-w-7xl mx-auto py-10 sm:px-6 lg:px-8">
+        <div class="cb-leaves">
             @livewire('teams.create-team-form')
         </div>
     </div>

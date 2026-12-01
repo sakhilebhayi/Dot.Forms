@@ -51,11 +51,11 @@
                 @endif
             </div>
             <div style="display:flex;gap:6px;flex-wrap:wrap;padding:0 2px 12px;border-bottom:1px solid var(--cb-rule);margin-bottom:1px;">
-                <a class="cb-btn cb-btn--quiet cb-btn--sm" href="{{ route('teams.forms.builder', ['team' => $team, 'form' => $form]) }}">Open the master</a>
-                <a class="cb-btn cb-btn--quiet cb-btn--sm" href="{{ route('teams.forms.submissions', ['team' => $team, 'form' => $form]) }}">Copies</a>
-                <button class="cb-btn cb-btn--quiet cb-btn--sm" wire:click="duplicateForm({{ $form->id }})">Duplicate</button>
-                <button class="cb-btn cb-btn--quiet cb-btn--sm" wire:click="archiveForm({{ $form->id }})">Close</button>
-                <button class="cb-btn cb-btn--quiet cb-btn--sm" style="color:var(--cb-stamp-red)" wire:click="deleteForm({{ $form->id }})" wire:confirm="Delete this form and every copy it collected? This cannot be undone.">Delete</button>
+                <a class="cb-btn cb-btn--quiet cb-btn--sm" href="{{ route('teams.forms.builder', ['team' => $team, 'form' => $form]) }}" aria-label="Open the master of {{ $form->title }}">Open the master</a>
+                <a class="cb-btn cb-btn--quiet cb-btn--sm" href="{{ route('teams.forms.submissions', ['team' => $team, 'form' => $form]) }}" aria-label="Copies of {{ $form->title }}">Copies</a>
+                <button class="cb-btn cb-btn--quiet cb-btn--sm" wire:click="duplicateForm({{ $form->id }})" aria-label="Duplicate {{ $form->title }}">Duplicate</button>
+                <button class="cb-btn cb-btn--quiet cb-btn--sm" wire:click="archiveForm({{ $form->id }})" aria-label="Close {{ $form->title }}">Close</button>
+                <button class="cb-btn cb-btn--quiet cb-btn--sm" style="color:var(--cb-stamp-red)" wire:click="deleteForm({{ $form->id }})" aria-label="Delete {{ $form->title }}" wire:confirm="Delete this form and every copy it collected? This cannot be undone.">Delete</button>
             </div>
         @empty
             <div class="cb-empty" style="margin-top:14px;">

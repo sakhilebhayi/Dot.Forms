@@ -332,7 +332,7 @@ body.cb {
     display: block; width: 100%; height: 160px; background: #fff;
     border: 1px solid var(--cbd-boxline, #b9b3a2); border-radius: 2px; touch-action: none; cursor: crosshair;
 }
-.cb-sigpad__bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 6px; font-size: 12.5px; color: #6e6a60; }
+.cb-sigpad__bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 6px; font-size: 12.5px; color: var(--cbd-muted); }
 
 /* ------------------------------------------------------------------ */
 /* R-31: the living master (canvas press) and content elements.       */
@@ -361,13 +361,16 @@ body.cb {
 .cb-canvasbar__widths button:first-child { border-left: 0; }
 .cb-canvasbar__widths button.cb-on { background: var(--cb-ink); color: var(--cb-sheet); }
 .cb-canvaswell { background: var(--cb-sheet-2); border: 1px solid var(--cb-rule); border-radius: var(--cb-r); padding: 26px 16px; }
-.cb-doc--canvas { transition: max-width 200ms var(--cb-ease, ease); }
-@media (prefers-reduced-motion: reduce) { .cb-doc--canvas { transition: none; } }
+/* EA-7 (U-04): switching the canvas width is a layout change, so it is not animated (max-width is a layout property);
+   the new width arrives with a short opacity settle instead, which the compositor does without relayout. */
+.cb-doc--canvas { animation: cb-canvas-settle 160ms ease-out 1; }
+@keyframes cb-canvas-settle { from { opacity: 0.55; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .cb-doc--canvas { animation: none; } }
 
 .cb-el { position: relative; border-radius: 2px; margin: 0 0 14px; cursor: grab; outline-offset: 3px; }
 .cb-el:hover { outline: 1px dashed var(--cb-boxline); }
 .cb-el--sel { outline: 2px solid var(--cb-carbon) !important; }
-.cb-el__break { margin: 2px 0; font: 600 11px var(--cb-mono); letter-spacing: .08em; color: var(--cb-muted); border-top: 1px dashed var(--cb-boxline); border-bottom: 1px dashed var(--cb-boxline); padding: 6px 2px; }
+.cb-el__break { margin: 2px 0; font: 600 11px var(--cb-mono); letter-spacing: .08em; color: var(--cbd-muted, var(--cb-muted)); border-top: 1px dashed var(--cbd-boxline, var(--cb-boxline)); border-bottom: 1px dashed var(--cbd-boxline, var(--cb-boxline)); padding: 6px 2px; } /* EA-7 (A-01): it sits on the document's paper, so it reads the document's tokens */
 .cb-el__hint { margin: 4px 0; font-size: 12.5px; color: var(--cbd-muted); font-style: italic; }
 .cb-el__mark { color: var(--cbd-muted); }
 .cb-el__mockline { border-bottom: 1.5px solid var(--cbd-ink); min-height: 30px; color: var(--cbd-muted); font-size: 13px; padding: 6px 2px 3px; }
@@ -399,6 +402,7 @@ body.cb {
 .cb-matrix td { text-align: center; padding: 6px 8px; border-top: 1px dotted var(--cbd-boxline); }
 .cb-matrix tbody th { border-top: 1px dotted var(--cbd-boxline); }
 .cb-matrix input[type="radio"] { width: 16px; height: 16px; min-height: 0; accent-color: var(--cbd-accent); }
+.cb-ranking__row .cb-serial { color: var(--cbd-accent, var(--cb-carbon)); } /* EA-7 (A-01): the row sits on the document's paper, which stays light in dark mode */
 .cb-ranking__row { display: flex; align-items: center; gap: 10px; border: 1px solid var(--cbd-boxline); border-radius: 2px; padding: 7px 10px; margin: 0 0 6px; background: var(--cbd-field); }
 
 /* ---------------------------------------------------------------- R-31 phase 3: the cover, progress, the receipt */
@@ -432,7 +436,7 @@ body.cb {
 
 /* Progress: one thin rule that fills as the respondent moves through steps or pages. */
 .cb-progress { height: 3px; background: var(--cbd-boxline); border-radius: 2px; margin: -12px 0 22px; overflow: hidden; }
-.cb-progress__fill { height: 100%; width: 0; background: var(--cbd-accent); transition: width 260ms ease; }
+.cb-progress__fill { height: 100%; width: 100%; background: var(--cbd-accent); transform: scaleX(0); transform-origin: left center; transition: transform 260ms ease; }
 @media (prefers-reduced-motion: reduce) { .cb-progress__fill { transition: none; } }
 
 /* The receipt: the respondent's own copy, torn off below the stamp. */
@@ -996,3 +1000,140 @@ body.cb {
 .cb-doc__notice a, .cb-linkbtn { color: var(--cbd-accent, var(--cb-carbon)); text-decoration: underline; text-underline-offset: 2px; }
 .cb-linkbtn { background: none; border: 0; padding: 0; font: inherit; cursor: pointer; }
 .cb-linkbtn:focus-visible { outline: 2px solid var(--cb-carbon); outline-offset: 2px; }
+
+/* ---------------------------------------------------------------- EA-7: the account and company leaves
+   The Jetstream pages (company settings, account) in the book's own language. A page is a stack of "leaves": a
+   heading column naming the leaf and a sheet holding its form, under a double rule. Same tokens, same 3px paper
+   corners and offset block shadow as the press; nothing here is a new hue. Classes are not scoped to body.cb so the
+   shared form parts (button, input, label, modal) also serve the guest layout. */
+.cb-page--narrow { max-width: 1000px; margin: 0 auto; }
+.cb-subnav { display: flex; gap: 22px; border-bottom: 1px solid var(--cb-rule); margin: 0 0 6px; }
+.cb-subnav a {
+    display: inline-flex; align-items: center; min-height: 44px; margin-bottom: -1px; padding: 0 2px;
+    color: var(--cb-muted); font-weight: 500; text-decoration: none; border-bottom: 2px solid transparent;
+}
+.cb-subnav a:hover { color: var(--cb-ink); }
+.cb-subnav a[aria-current="page"] { color: var(--cb-ink); font-weight: 600; border-bottom-color: var(--cb-ink); }
+
+.cb-leaves { border-top: 2px solid var(--cb-ink); margin-top: 6px; }
+.cb-leaf {
+    display: grid; grid-template-columns: minmax(0, 270px) minmax(0, 1fr); gap: 10px 44px;
+    padding: 28px 0 30px; border-bottom: 1px solid var(--cb-rule);
+}
+.cb-leaf__title { font-size: 15px; font-weight: 700; margin: 0; }
+.cb-leaf__desc { color: var(--cb-muted); margin: 6px 0 0; font-size: 13px; max-width: 34ch; }
+.cb-leaf__sheet {
+    background: var(--cb-sheet); border: 1px solid var(--cb-rule); border-radius: var(--cb-r);
+    box-shadow: 3px 3px 0 var(--cb-shadow); min-width: 0;
+}
+.cb-leaf__fill { padding: 20px; display: grid; gap: 16px; }
+.cb-leaf__fill > p { margin: 0; }
+.cb-leaf__foot {
+    display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 12px;
+    padding: 12px 20px; background: var(--cb-sheet-2); border-top: 1px solid var(--cb-rule);
+}
+.cb-leaf form { margin: 0; }
+.cb-leaf .cb-field { margin: 0; }
+.cb-leaf .cb-btn { min-height: 44px; }
+.cb-leaf .cb-input { height: 44px; margin-top: 0; }
+.cb-leaf .cb-input[disabled] { background: var(--cb-sheet-2); color: var(--cb-muted); cursor: not-allowed; }
+.cb-leaf .cb-label { font-size: 13px; }
+.cb-input:focus-visible, .cb-select:focus-visible, .cb-textarea:focus-visible, .cb-btn:focus-visible,
+.cb-roleopt:focus-within, .cb-linkbtn:focus-visible { outline: 2px solid var(--cb-carbon); outline-offset: 2px; }
+.cb-btn--stop { color: var(--cb-stamp-red); border-color: var(--cb-stamp-red); }
+.cb-btn--stop:hover { background: transparent; box-shadow: inset 0 0 0 1px var(--cb-stamp-red); }
+.cb-btn--ink { background: var(--cb-ink); color: var(--cb-sheet); }
+
+/* the "saved" slip that appears beside a Save button */
+.cb-saved { font-size: 13px; font-weight: 600; color: var(--cb-stamp-green); }
+.cb-saved::before { content: "✓ "; }
+
+/* a plain statement of fact in a leaf: label over value */
+.cb-facts { display: grid; gap: 14px; margin: 0; }
+.cb-facts dt { font-size: 12px; font-weight: 600; color: var(--cb-muted); margin: 0 0 2px; }
+.cb-facts dd { margin: 0; font-weight: 500; overflow-wrap: anywhere; }
+.cb-leaf__fill .cb-help, .cb-help--leaf { color: var(--cb-muted); font-size: 13px; margin: 0; max-width: 62ch; }
+
+/* initials in a square paper tag where Jetstream drew a remote avatar */
+.cb-tag {
+    flex: none; display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px;
+    border: 1px solid var(--cb-boxline); border-radius: var(--cb-r); background: var(--cb-sheet-2);
+    font: 600 12px var(--cb-mono); color: var(--cb-carbon-ink); letter-spacing: 0.04em;
+}
+.cb-tag--lg { width: 44px; height: 44px; font-size: 14px; }
+
+/* the roll: people on the company, pending invitations, sessions */
+.cb-roll { list-style: none; margin: 0; padding: 0; }
+.cb-roll > li { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-top: 1px solid var(--cb-rule); flex-wrap: wrap; }
+.cb-roll > li:first-child { border-top: 0; padding-top: 0; }
+.cb-roll > li:last-child { padding-bottom: 0; }
+.cb-roll__who { flex: 1 1 180px; min-width: 0; display: flex; align-items: center; gap: 12px; }
+.cb-roll__name { font-weight: 600; overflow-wrap: anywhere; }
+.cb-roll__sub { color: var(--cb-muted); font-size: 12.5px; overflow-wrap: anywhere; }
+.cb-roll__acts { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.cb-roll .cb-btn { min-height: 44px; }
+
+/* choosing a role: a real radio group, each option a ruled box */
+.cb-roles { border: 0; margin: 0; padding: 0; min-width: 0; display: grid; gap: 8px; }
+.cb-roles legend { font-size: 13px; font-weight: 600; padding: 0; margin: 0 0 6px; }
+.cb-roleopt {
+    display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: 4px 10px; align-items: start; cursor: pointer;
+    border: 1px solid var(--cb-boxline); border-radius: var(--cb-r); padding: 12px 14px; background: var(--cb-sheet);
+}
+.cb-roleopt:has(input:checked) { border-color: var(--cb-carbon); background: var(--cb-carbon-wash); box-shadow: 2px 2px 0 var(--cb-carbon-wash); }
+.cb-roleopt input { margin: 2px 0 0; width: 18px; height: 18px; accent-color: var(--cb-carbon); }
+.cb-roleopt b { font-weight: 600; }
+.cb-roleopt span { grid-column: 2; color: var(--cb-muted); font-size: 12.5px; }
+
+/* dialogs: one sheet on a dimmed desk. Opacity only; focus is trapped by Alpine and Escape closes. */
+.cb-modal { position: fixed; inset: 0; z-index: 60; overflow-y: auto; padding: 24px 16px; display: grid; align-items: start; justify-items: center; }
+.cb-modal__veil { position: fixed; inset: 0; background: rgba(23, 23, 21, 0.62); }
+.cb-modal__sheet {
+    position: relative; width: 100%; background: var(--cb-sheet); color: var(--cb-ink); border: 1px solid var(--cb-ink);
+    border-radius: var(--cb-r); box-shadow: 4px 4px 0 var(--cb-shadow); margin-top: 8vh;
+}
+.cb-modal__sheet--sm { max-width: 384px; } .cb-modal__sheet--md { max-width: 448px; } .cb-modal__sheet--lg { max-width: 512px; }
+.cb-modal__sheet--xl { max-width: 576px; } .cb-modal__sheet--2xl { max-width: 672px; }
+.cb-modal__head { padding: 18px 22px 0; }
+.cb-modal__title { margin: 0; font-size: 17px; font-weight: 700; overflow-wrap: anywhere; }
+.cb-modal__body { padding: 12px 22px 18px; overflow-wrap: anywhere; }
+.cb-modal__body p { margin: 0 0 10px; }
+.cb-modal__foot {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px;
+    padding: 12px 22px; background: var(--cb-sheet-2); border-top: 1px solid var(--cb-rule);
+}
+.cb-modal .cb-btn { min-height: 44px; }
+@media (prefers-reduced-motion: reduce) { .cb-modal * { transition: none !important; } }
+
+@media (max-width: 860px) {
+    .cb-leaf { grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 22px 0 24px; }
+    .cb-leaf__desc { max-width: none; }
+}
+@media (max-width: 480px) {
+    .cb-leaf__fill { padding: 16px; }
+    .cb-leaf__foot { padding: 12px 16px; justify-content: stretch; }
+    .cb-leaf__foot .cb-btn { flex: 1 1 100%; justify-content: center; }
+    .cb-roll__acts { width: 100%; }
+    .cb-roll__acts .cb-btn { flex: 1 1 auto; justify-content: center; }
+}
+.cb-tickbox { width: 18px; height: 18px; accent-color: var(--cb-carbon); cursor: pointer; }
+.cb-tickbox:focus-visible { outline: 2px solid var(--cb-carbon); outline-offset: 2px; }
+.cb-note__head { margin: 0; font-weight: 700; }
+.cb-note__list { margin: 6px 0 0; padding-left: 18px; }
+.cb-leaf__state { margin: 0; font-size: 15px; font-weight: 700; }
+.cb-qr { display: inline-block; justify-self: start; padding: 10px; background: #fff; border: 1px solid var(--cb-boxline); border-radius: var(--cb-r); } /* a QR code needs a light ground in either scheme */
+.cb-code { font: 600 13px var(--cb-mono); overflow-wrap: anywhere; }
+.cb-codes { list-style: none; margin: 0; padding: 14px 16px; display: grid; gap: 6px; background: var(--cb-sheet-2); border: 1px solid var(--cb-rule); border-radius: var(--cb-r); font: 600 13px var(--cb-mono); }
+
+/* EA-7: the required mark follows the document's paper (stamp red on light paper, its lighter step on Midnight). */
+.cb-req { color: #b3362a; }
+.cb-doc--midnight .cb-req { color: #e07a6f; }
+
+/* EA-7: text for screen readers only, and a skip link that shows when it takes focus. */
+.cb-sr { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.cb-skip {
+    position: absolute; left: -9999px; top: auto; z-index: 40; padding: 8px 12px; background: var(--cb-ink); color: var(--cb-sheet);
+    font-weight: 600; border-radius: var(--cb-r); text-decoration: none;
+}
+.cb-skip:focus-visible { left: 8px; outline: 2px solid var(--cb-carbon); outline-offset: 2px; }
+.cb-sigpad .cb-sub { display: block; margin: 10px 0 2px; font-size: 12.5px; color: var(--cbd-muted); }
