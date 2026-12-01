@@ -52,7 +52,33 @@ class Ea5SecurityOpsTest extends TestCase
 
     private function workflow(string $name): string
     {
-        return (string) file_get_contents(base_path('.github/workflows/'.$name));
+        $text = (string) file_get_contents(base_path('.github/workflows/'.$name));
+
+        // The deploy's remote half lives in a file (GitHub refuses a run block with expressions over 21,000 characters);
+        // the workflow streams it over ssh, so checks on "the deploy" read both.
+        return $name === 'deploy.yml' ? $text."\n".(string) file_get_contents(base_path('scripts/deploy/remote-deploy.sh')) : $text;
+    }
+
+    public function test_no_workflow_run_block_with_expressions_exceeds_githubs_limit(): void
+    {
+        foreach (glob(base_path('.github/workflows/*.yml')) as $file) {
+            $lines = explode("\n", (string) file_get_contents($file));
+            for ($i = 0; $i < count($lines); $i++) {
+                if (! preg_match('/^(\s*)run:\s*\|\s*$/', $lines[$i], $m)) {
+                    continue;
+                }
+                $indent = strlen($m[1]);
+                $block = [];
+                for ($j = $i + 1; $j < count($lines) && (trim($lines[$j]) === '' || strlen($lines[$j]) - strlen(ltrim($lines[$j])) > $indent); $j++) {
+                    $block[] = $lines[$j];
+                }
+                $text = implode("\n", $block);
+                if (str_contains($text, '${{')) {
+                    $this->assertLessThan(21000, strlen($text), basename($file).' line '.($i + 1).': a run block with ${{ }} over 21,000 characters stops the workflow from starting');
+                }
+                $i = $j - 1;
+            }
+        }
     }
 
     // ---- S-13: reset requests do not reveal which addresses have an account
