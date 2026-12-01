@@ -15,6 +15,7 @@ use App\Services\FormFieldVisibilityEvaluator;
 use App\Services\FormTemplateService;
 use App\Services\PublicFormCache;
 use App\Support\FieldTypes;
+use App\Support\FieldWriter;
 use App\Support\VideoEmbed;
 use BaconQrCode\Renderer\Image\SvgImageBackEnd;
 use BaconQrCode\Renderer\ImageRenderer;
@@ -28,6 +29,7 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Layout;
+use Livewire\Attributes\Locked;
 use Livewire\Component;
 use Livewire\WithFileUploads;
 
@@ -80,6 +82,9 @@ class Builder extends Component
 
     public ?string $lastSavedAt = null;
 
+    #[Locked]
+    public string $savedFingerprint = '';
+
     public function mount(Team $team, Form $form): void
     {
         Gate::authorize('view', $team);
@@ -95,6 +100,23 @@ class Builder extends Component
         $this->team = $team;
         $this->form = $form;
         $this->hydrateState();
+        $this->savedFingerprint = $this->fingerprint();
+    }
+
+    /**
+     * EA-1 (S-05): every later request re-checks the right to edit this master, from
+     * fresh database state. A Livewire snapshot never expires, so a member removed
+     * from the company must not keep working through a page they opened before.
+     */
+    public function hydrate(): void
+    {
+        $user = Auth::user();
+
+        abort_unless($user !== null, 403);
+        Gate::forUser($user)->authorize('view', $this->team);
+        $this->form->assertBelongsToTeam($this->team);
+
+        abort_unless(Gate::forUser($user)->allows('canEditForm', $this->team) || $this->form->editableBy($user), 403);
     }
 
     public function addField(string $type): void
@@ -344,9 +366,25 @@ class Builder extends Component
         session()->flash('status', 'Form published.');
     }
 
+    /**
+     * EA-1 (P-03): the 30-second autosave writes only when something changed. Before,
+     * every tick rewrote every field and added a version (and, with F-01, detached
+     * every answer).
+     */
     public function autoSave(): void
     {
+        if ($this->savedFingerprint !== '' && hash_equals($this->savedFingerprint, $this->fingerprint())
+            && ! $this->logoUpload && ! $this->coverUpload && $this->elementImages === []) {
+            return;
+        }
+
         $this->persist(false);
+    }
+
+    /** What the master looks like in the editor right now, for the autosave's change check. */
+    protected function fingerprint(): string
+    {
+        return hash('sha256', (string) json_encode([$this->title, $this->description, $this->settings, $this->fields]));
     }
 
     /** The whole master, saved as one of the organisation's own templates (R-30 Phase 3). */
@@ -374,10 +412,36 @@ class Builder extends Component
 
     public function assignMemberRole(): void
     {
+        $user = Auth::user();
+
+        // EA-1 (S-03): only an approver may hand out form roles, only to members of the
+        // company, never to themselves, and only the team owner or the form's creator
+        // may make someone a form owner (an owner can approve integrations).
+        abort_unless($user !== null && $this->form->canManageRolesBy($user), 403);
+
         $this->validate([
             'selectedMemberId' => ['required', 'integer'],
             'selectedMemberRole' => ['required', 'in:viewer,editor,owner'],
         ]);
+
+        if ((int) $this->selectedMemberId === (int) $user->id) {
+            $this->addError('selectedMemberId', 'You cannot change your own role on this form.');
+
+            return;
+        }
+
+        if (! $this->form->availableCollaborators()->contains('id', (int) $this->selectedMemberId)) {
+            $this->addError('selectedMemberId', 'Only members of this company can be given a role on the form.');
+
+            return;
+        }
+
+        if ($this->selectedMemberRole === 'owner'
+            && ! ($user->ownsTeam($this->team) || (int) $this->form->user_id === (int) $user->id)) {
+            $this->addError('selectedMemberRole', 'Only the company owner or the form\'s creator can make someone a form owner.');
+
+            return;
+        }
 
         FormUserRole::query()->updateOrCreate(
             [
@@ -396,6 +460,16 @@ class Builder extends Component
 
     public function removeMemberRole(int $userId): void
     {
+        $user = Auth::user();
+
+        abort_unless($user !== null && $this->form->canManageRolesBy($user), 403);
+
+        // A form owner's role can only be lifted by the company owner or the form's creator.
+        $role = $this->form->userRoles()->where('user_id', $userId)->value('role');
+        if ($role === 'owner' && ! ($user->ownsTeam($this->team) || (int) $this->form->user_id === (int) $user->id)) {
+            abort(403);
+        }
+
         $this->form->userRoles()->where('user_id', $userId)->delete();
         $this->form->refresh();
         $this->hydrateState();
@@ -414,23 +488,32 @@ class Builder extends Component
                 'current_version' => $version->version_number,
             ]);
 
-            $this->form->fields()->delete();
+            // EA-1 (F-01): a revert also writes in place, so fields that still exist keep
+            // their ids (and their answers); fields the version lacks are removed.
+            $fieldWriter = new FieldWriter($this->form);
 
             foreach (($version->fields_snapshot ?? []) as $index => $field) {
-                $this->form->fields()->create([
+                $options = is_array($field['options'] ?? null) ? $field['options'] : [];
+                $key = (string) ($options['field_key'] ?? Str::uuid());
+                $options['field_key'] = $key;
+
+                $fieldWriter->write($key, isset($field['id']) ? (int) $field['id'] : null, [
                     'type' => (string) ($field['type'] ?? 'text'),
                     'label' => (string) ($field['label'] ?? 'Untitled Field'),
                     'placeholder' => $field['placeholder'] ?? null,
-                    'options' => $field['options'] ?? [],
+                    'options' => $options,
                     'validation_rules' => $field['validation_rules'] ?? [],
                     'order' => $index + 1,
                 ]);
             }
 
+            $fieldWriter->removeUnwritten();
+
             $this->form->refresh();
         }));
 
         $this->hydrateState();
+        $this->savedFingerprint = $this->fingerprint();
         session()->flash('status', 'Form reverted to version #'.$version->version_number.'.');
     }
 
@@ -598,7 +681,10 @@ class Builder extends Component
 
             $this->syncIntegrations($validated['settings']);
 
-            $this->form->fields()->delete();
+            // EA-1 (F-01): fields are updated IN PLACE, matched by their stable builder key,
+            // so a field keeps its database id for life. Answers are stored by field id, so
+            // the old delete-and-recreate detached every earlier answer on each save.
+            $fieldWriter = new FieldWriter($this->form);
 
             foreach ($validated['fields'] as $index => $field) {
                 $options = [];
@@ -641,11 +727,8 @@ class Builder extends Component
                     $imagePath = null;
                 }
 
-                // Every field is deleted and recreated on each save, so a DB id
-                // is never stable enough for a visibility rule to reference --
-                // it's keyed by this stable builder-assigned UUID instead
-                // (also what makes a rule survive a version revert for free:
-                // the snapshot carries the same key-based options blob).
+                // The stable builder-assigned UUID: what visibility rules reference, and
+                // what matches this row to its database field on save (EA-1).
                 $key = (string) ($this->fields[$index]['key'] ?? Str::uuid());
 
                 // Logic v2: keep only complete rules; the legacy single-rule block
@@ -677,7 +760,7 @@ class Builder extends Component
                     ]];
                 }
 
-                $this->form->fields()->create([
+                $fieldWriter->write($key, $this->fields[$index]['id'] ?? null, [
                     'type' => $field['type'],
                     'label' => $field['label'],
                     'placeholder' => $field['placeholder'] ?: null,
@@ -710,10 +793,13 @@ class Builder extends Component
                 ]);
             }
 
+            $fieldWriter->removeUnwritten();
+
             $this->form->refresh();
             $this->createVersionSnapshot();
         }));
         $this->hydrateState();
+        $this->savedFingerprint = $this->fingerprint();
         $this->logoUpload = null;
         $this->coverUpload = null;
         $this->elementImages = [];
@@ -1052,8 +1138,10 @@ class Builder extends Component
 
         $fields = $this->form->fields()
             ->orderBy('order')
-            ->get(['type', 'label', 'placeholder', 'options', 'validation_rules', 'order'])
+            ->get(['id', 'type', 'label', 'placeholder', 'options', 'validation_rules', 'order'])
             ->map(fn ($field) => [
+                // EA-1: the id is recorded so answers can always be traced to a version.
+                'id' => $field->id,
                 'type' => $field->type,
                 'label' => $field->label,
                 'placeholder' => $field->placeholder,

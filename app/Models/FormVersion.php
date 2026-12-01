@@ -5,7 +5,17 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Carbon;
 
+/**
+ * @property int $id
+ * @property int $form_id
+ * @property int $version_number
+ * @property string|null $title
+ * @property array<string, mixed>|null $settings
+ * @property array<int, array<string, mixed>>|null $fields_snapshot
+ * @property Carbon|null $created_at
+ */
 class FormVersion extends Model
 {
     use HasFactory;

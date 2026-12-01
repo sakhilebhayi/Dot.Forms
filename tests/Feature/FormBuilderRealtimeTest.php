@@ -74,7 +74,9 @@ class FormBuilderRealtimeTest extends TestCase
 
         $this->assertNotFalse(FormBuilderChannelAuthorizer::authorize($owner, $form->id));
         $this->assertNotFalse(FormBuilderChannelAuthorizer::authorize($teammate, $form->id));
-        $this->assertNotFalse(FormBuilderChannelAuthorizer::authorize($externalCollaborator, $form->id));
+        // EA-1 (S-17): a form role no longer reaches past the company -- someone outside
+        // the team gets nothing from it, even on the presence channel.
+        $this->assertFalse(FormBuilderChannelAuthorizer::authorize($externalCollaborator, $form->id));
         $this->assertFalse(FormBuilderChannelAuthorizer::authorize($outsider, $form->id));
         $this->assertFalse(FormBuilderChannelAuthorizer::authorize($owner, $form->id + 999));
     }

@@ -60,11 +60,27 @@ class FormIntegrationModelTest extends TestCase
         $form = $this->makeForm($creator);
         $roleOwner = User::factory()->create();
         $editor = User::factory()->create();
+        $creator->currentTeam->users()->attach($roleOwner, ['role' => 'viewer']);
+        $creator->currentTeam->users()->attach($editor, ['role' => 'viewer']);
 
         FormUserRole::create(['form_id' => $form->id, 'user_id' => $roleOwner->id, 'role' => 'owner']);
         FormUserRole::create(['form_id' => $form->id, 'user_id' => $editor->id, 'role' => 'editor']);
 
         $this->assertTrue($form->isApprover($roleOwner));
         $this->assertFalse($form->isApprover($editor));
+    }
+
+    /** EA-1 (S-03): a form role held by someone outside the company grants nothing. */
+    public function test_a_form_owner_role_held_by_an_outsider_is_not_an_approver(): void
+    {
+        $creator = User::factory()->withPersonalTeam()->create();
+        $form = $this->makeForm($creator);
+        $outsider = User::factory()->withPersonalTeam()->create();
+
+        FormUserRole::create(['form_id' => $form->id, 'user_id' => $outsider->id, 'role' => 'owner']);
+
+        $this->assertFalse($form->isApprover($outsider));
+        $this->assertFalse($form->editableBy($outsider));
+        $this->assertFalse($form->viewableSubmissionsBy($outsider));
     }
 }
