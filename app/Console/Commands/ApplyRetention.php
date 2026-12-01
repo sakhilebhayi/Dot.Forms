@@ -5,6 +5,7 @@ namespace App\Console\Commands;
 use App\Models\Form;
 use App\Support\Retention;
 use Illuminate\Console\Command;
+use Illuminate\Support\Collection;
 
 /** EA-3 (D-02/D-05): applies every form's retention period and device-data reduction. */
 class ApplyRetention extends Command
@@ -19,7 +20,7 @@ class ApplyRetention extends Command
         $minimised = 0;
 
         Form::withoutTeamScope()->orderBy('id')->chunkById(100, function ($forms) use (&$deleted, &$minimised): void {
-            /** @var \Illuminate\Support\Collection<int, Form> $forms */
+            /** @var Collection<int, Form> $forms */
             foreach ($forms as $form) {
                 $result = Retention::apply($form, throttled: false);
                 $deleted += $result['deleted'];
