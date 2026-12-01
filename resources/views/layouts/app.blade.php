@@ -4,7 +4,13 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title>{{ trim($__env->yieldContent('title')) !== '' ? trim($__env->yieldContent('title')).' · ' : '' }}Dot.Forms</title>
+    @php
+        // EA-7: a page names itself. An explicit title (Livewire ->title(), or title="" on <x-app-layout>) wins, then the route's own.
+        $pageTitle = trim((string) (isset($title) ? $title : (isset($attributes) ? $attributes->get('title', '') : '')));
+        $pageTitle = $pageTitle !== '' ? $pageTitle : trim($__env->yieldContent('title'));
+        $pageTitle = $pageTitle !== '' ? $pageTitle : (string) \App\Support\PageTitles::for(request());
+    @endphp
+    <title>{{ $pageTitle !== '' && $pageTitle !== 'Dot.Forms' ? $pageTitle.' · ' : '' }}Dot.Forms</title>
     <link rel="icon" type="image/png" sizes="32x32" href="{{ asset('favicon-32x32.png') }}">
     <link rel="icon" type="image/png" sizes="16x16" href="{{ asset('favicon-16x16.png') }}">
     <link rel="apple-touch-icon" href="{{ asset('apple-touch-icon.png') }}">

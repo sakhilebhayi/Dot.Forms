@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="{{ str_replace('_', '-', app()->getLocale()) }}" class="dot-roboto">
+<html lang="{{ str_replace('_', '-', app()->getLocale()) }}" class="dot-roboto" data-theme="light">
     <head>
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -14,7 +14,7 @@
 
         @include('partials.roboto')
 
-        @vite(['resources/css/app.css', 'resources/js/app.js'])
+        @vite(['resources/css/app.css', 'resources/css/carbon.css', 'resources/js/app.js'])
         @livewireStyles
 
         <style>
@@ -25,7 +25,7 @@
                 --ink-soft: #5b5240;
                 --gold: #f1c62e;
                 --gold-deep: #a97b0f;
-                --red: #d2232a;
+                --red: #b81d24; /* EA-7 (A-01): 5.3:1 on the paper-deep sheet; the old #d2232a gave 4.2 */
                 --red-deep: #a81b21;
                 --line: rgba(34, 27, 18, 0.12);
                 --font-display: var(--dot-font-sans);

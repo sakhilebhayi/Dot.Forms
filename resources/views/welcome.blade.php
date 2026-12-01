@@ -23,7 +23,7 @@
                 --ink-soft: #5b5240;
                 --gold: #f1c62e;
                 --gold-deep: #a97b0f;
-                --red: #d2232a;
+                --red: #b81d24; /* EA-7 (A-01): 5.3:1 on the paper-deep sheet; the old #d2232a gave 4.2 */
                 --red-deep: #a81b21;
                 --line: rgba(34, 27, 18, 0.12);
                 --font-display: var(--dot-font-sans);

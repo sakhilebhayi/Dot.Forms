@@ -1,30 +1,28 @@
 <x-form-section submit="updateTeamName">
     <x-slot name="title">
-        {{ __('Team Name') }}
+        {{ __('Company name') }}
     </x-slot>
 
     <x-slot name="description">
-        {{ __('The team\'s name and owner information.') }}
+        {{ __('What the company is called on its book, its forms and its emails.') }}
     </x-slot>
 
     <x-slot name="form">
-        <!-- Team Owner Information -->
-        <div>
-            <x-label value="{{ __('Team Owner') }}" />
-
-            <div style="display: flex; align-items: center; margin-top: 12px;">
-                <img style="height: 48px; width: 48px; border-radius: 50%; object-fit: cover;" src="{{ $team->owner->profile_photo_url }}" alt="{{ $team->owner->name }}">
-
-                <div style="margin-left: 16px; line-height: 1.5;">
-                    <div style="color: #1A1A1A; font-weight: 500;">{{ $team->owner->name }}</div>
-                    <div style="color: #6B7280; font-size: 12px;">{{ $team->owner->email }}</div>
-                </div>
+        <dl class="cb-facts">
+            <div>
+                <dt>{{ __('Owner') }}</dt>
+                <dd class="cb-roll__who">
+                    <x-monogram :name="$team->owner->name" large />
+                    <span>
+                        <span class="cb-roll__name">{{ $team->owner->name }}</span><br>
+                        <span class="cb-roll__sub">{{ $team->owner->email }}</span>
+                    </span>
+                </dd>
             </div>
-        </div>
+        </dl>
 
-        <!-- Team Name -->
-        <div>
-            <x-label for="name" value="{{ __('Team Name') }}" />
+        <div class="cb-field">
+            <x-label for="name" value="{{ __('Company name') }}" />
 
             <x-input id="name"
                         type="text"
@@ -42,7 +40,7 @@
             </x-action-message>
 
             <x-button>
-                {{ __('Save') }}
+                {{ __('Save name') }}
             </x-button>
         </x-slot>
     @endif
