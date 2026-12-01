@@ -159,6 +159,7 @@ class Form extends Model
         return $this->hasMany(FormUserRole::class);
     }
 
+    /** @return HasMany<FormIntegration, $this> */
     public function integrations(): HasMany
     {
         return $this->hasMany(FormIntegration::class);

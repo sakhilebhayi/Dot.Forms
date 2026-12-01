@@ -2,6 +2,8 @@
 
 namespace App\Support;
 
+use Symfony\Component\HttpFoundation\IpUtils;
+
 class SsrfGuard
 {
     /**
@@ -39,7 +41,54 @@ class SsrfGuard
         }
 
         foreach ($ips as $ip) {
-            if (! filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE)) {
+            if (! self::isPublicIp($ip)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * EA-4 (S-09): the address to connect to, checked, so the HTTP client can be pinned
+     * to it (CURLOPT_RESOLVE) and a second DNS answer (rebinding) can never be used.
+     * Null when the URL is not safe.
+     *
+     * @return array{host: string, port: int, ip: string}|null
+     */
+    public static function pinnedTarget(string $url): ?array
+    {
+        if (! self::isSafeUrl($url)) {
+            return null;
+        }
+
+        $parts = parse_url($url);
+        $host = (string) $parts['host'];
+        $port = (int) ($parts['port'] ?? (strtolower((string) $parts['scheme']) === 'https' ? 443 : 80));
+        $ip = filter_var(trim($host, '[]'), FILTER_VALIDATE_IP) ? trim($host, '[]') : (self::resolveAll($host)[0] ?? null);
+
+        return $ip === null ? null : ['host' => $host, 'port' => $port, 'ip' => $ip];
+    }
+
+    /** Special-use ranges PHP's private/reserved flags let through (EA-4, S-09). */
+    private const DENIED_CIDRS = [
+        '100.64.0.0/10',   // carrier-grade NAT
+        '192.0.0.0/24',    // IETF protocol assignments
+        '198.18.0.0/15',   // benchmarking
+        '64:ff9b::/96',    // NAT64 (can wrap an internal IPv4)
+        '64:ff9b:1::/48',
+        '2002::/16',       // 6to4 (can wrap 127.0.0.1)
+        '::ffff:0:0/96',   // IPv4-mapped
+    ];
+
+    public static function isPublicIp(string $ip): bool
+    {
+        if (! filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE)) {
+            return false;
+        }
+
+        foreach (self::DENIED_CIDRS as $cidr) {
+            if (IpUtils::checkIp($ip, $cidr)) {
                 return false;
             }
         }

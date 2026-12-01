@@ -15,11 +15,13 @@ use App\Support\Formula;
 use App\Support\HumanCheck;
 use App\Support\RespondentFiles;
 use App\Support\Retention;
+use App\Support\SubmissionRecipients;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 use Livewire\Attributes\Layout;
@@ -425,9 +427,12 @@ class PublicView extends Component
 
         $this->form->loadMissing('user', 'fields');
 
-        if ($this->form->user) {
-            $this->form->user->notify(new NewFormSubmissionNotification($this->form, $submission));
-        }
+        // EA-4 (E-02): the form's creator and its owners/editors (still in the company),
+        // never muted ones; the company owner when nobody else is left.
+        Notification::send(
+            SubmissionRecipients::for($this->form),
+            new NewFormSubmissionNotification($this->form, $submission)
+        );
 
         app(FormSubmissionIntegrationDispatcher::class)->dispatch($this->form, $submission);
 
@@ -559,6 +564,7 @@ class PublicView extends Component
     #[Layout('components.layouts.document')]
     public function render()
     {
-        return view('livewire.forms.public-view');
+        // EA-4/EA-7 (U-02): the tab, history and screen readers name the form itself.
+        return view('livewire.forms.public-view')->title($this->form->title.' · Dot.Forms');
     }
 }

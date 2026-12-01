@@ -46,6 +46,10 @@ class Submissions extends Component
     #[Url(as: 'q')]
     public string $search = '';
 
+    /** EA-4 (E-05): the copy a notification links to opens straight away. */
+    #[Url(as: 'copy')]
+    public ?int $openCopy = null;
+
     public bool $showDetailModal = false;
 
     #[Locked]
@@ -146,6 +150,10 @@ class Submissions extends Component
 
         $this->form->load('fields');
         $this->selectedFieldIds = $this->collectableFields()->pluck('id')->all();
+
+        if ($this->openCopy !== null && $this->form->submissions()->whereKey($this->openCopy)->exists()) {
+            $this->viewSubmission($this->openCopy);
+        }
     }
 
     /**

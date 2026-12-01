@@ -111,8 +111,10 @@ return [
     */
 
     'from' => [
-        'address' => env('MAIL_FROM_ADDRESS', 'hello@example.com'),
-        'name' => env('MAIL_FROM_NAME', env('APP_NAME', 'Laravel')),
+        // EA-4 (E-01): `MAIL_FROM_ADDRESS=null` in a .env makes env() return null and
+        // skip its default, which breaks every email; `?:` covers both.
+        'address' => env('MAIL_FROM_ADDRESS') ?: 'no-reply@infodot.co.za',
+        'name' => env('MAIL_FROM_NAME') ?: 'Dot.Forms',
     ],
 
 ];

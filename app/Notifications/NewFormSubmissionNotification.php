@@ -8,67 +8,80 @@ use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
+use Illuminate\Support\Facades\URL;
 
+/**
+ * "A new copy arrived" (EA-4): by email and in the in-app notification list. Carries no
+ * answers -- only the form, the copy number and a link to it in the desk, where access is
+ * checked. Queued on the notifications queue (drained by `queue:work` even under the
+ * essential-only cron order), retried with backoff.
+ */
 class NewFormSubmissionNotification extends Notification implements ShouldQueue
 {
     use Queueable;
 
-    /**
-     * Create a new notification instance.
-     */
+    public int $tries = 5;
+
     public function __construct(
         protected Form $form,
         protected FormSubmission $submission
-    ) {}
+    ) {
+        $this->afterCommit();
+    }
 
-    /**
-     * Get the notification's delivery channels.
-     *
-     * @return array<int, string>
-     */
+    /** @return array<int, int> */
+    public function backoff(): array
+    {
+        return [60, 300, 900, 3600];
+    }
+
+    /** @return array<int, string> */
     public function via(object $notifiable): array
     {
-        return ['mail'];
+        return ['mail', 'database'];
     }
 
-    /**
-     * Get the queues for each notification channel.
-     *
-     * @return array<string, string>
-     */
+    /** @return array<string, string> */
     public function viaQueues(): array
     {
-        return [
-            'mail' => (string) config('dotforms.queues.notifications', 'notifications'),
-        ];
+        $queue = (string) config('dotforms.queues.notifications', 'notifications');
+
+        return ['mail' => $queue, 'database' => $queue];
     }
 
-    /**
-     * Get the mail representation of the notification.
-     */
     public function toMail(object $notifiable): MailMessage
     {
-        $viewUrl = route('forms.public', ['slug' => $this->form->slug]);
+        $serial = sprintf('FRM-%03d/%d', $this->form->id, $this->submission->id);
+        $when = $this->submission->submitted_at?->copy()->setTimezone((string) config('dotforms.forms.timezone', 'Africa/Johannesburg'));
+        $mute = URL::signedRoute('forms.notifications.mute', ['form' => $this->form->id, 'user' => $notifiable->getKey()]);
 
         return (new MailMessage)
-            ->subject('New submission for '.$this->form->title)
-            ->line('Your form has received a new submission.')
+            ->subject('New copy for '.$this->form->title.' ('.$serial.')')
+            ->greeting('A new copy arrived')
             ->line('Form: '.$this->form->title)
-            ->line('Submission ID: #'.$this->submission->id)
-            ->line('Submitted At: '.optional($this->submission->submitted_at)?->toDateTimeString())
-            ->action('View Public Form', $viewUrl);
+            ->line('Copy: '.$serial)
+            ->line('Lodged: '.($when ? $when->format('j M Y, H:i').' (South Africa time)' : 'just now'))
+            ->action('Open the copy', $this->copyUrl())
+            ->line('The answers are only shown in Dot.Forms, after you sign in.')
+            ->salutation('Dot.Forms')
+            ->line('[Stop these emails for this form]('.$mute.')');
     }
 
-    /**
-     * Get the array representation of the notification.
-     *
-     * @return array<string, mixed>
-     */
+    /** @return array<string, mixed> */
     public function toArray(object $notifiable): array
     {
         return [
+            'kind' => 'copy.lodged',
             'form_id' => $this->form->id,
+            'form_title' => $this->form->title,
             'submission_id' => $this->submission->id,
+            'serial' => sprintf('FRM-%03d/%d', $this->form->id, $this->submission->id),
+            'url' => $this->copyUrl(),
         ];
+    }
+
+    private function copyUrl(): string
+    {
+        return route('teams.forms.submissions', ['team' => $this->form->team_id, 'form' => $this->form->id, 'copy' => $this->submission->id]);
     }
 }
