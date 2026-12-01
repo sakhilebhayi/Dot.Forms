@@ -78,7 +78,28 @@
     </script>
 @endif
 
-@if (! $this->passwordSatisfied())
+@php
+    // EA-2 (F-02/F-03): closed, not yet open, full or withdrawn -- said plainly, before
+    // anything else. A copy just lodged still shows its receipt.
+    $availability = $submitted ? null : $this->availabilityState();
+@endphp
+
+@if ($availability !== null)
+    <div class="cb-doc cb-doc--{{ $preset }}" style="{{ $docStyle }}">
+        <div class="cb-doc__head">
+            <h1>{{ $form->title }}</h1>
+            <span class="cb-serial">{{ $serial }}</span>
+        </div>
+        <p class="cb-doc__meta">{{ $form->team?->name ?? config('app.name') }}</p>
+        <div class="cb-doc__done" role="status">
+            <span class="cb-stamp cb-stamp--landed">{{ $availability === \App\Support\FormAvailability::NOT_YET_OPEN ? 'NOT YET OPEN' : ($availability === \App\Support\FormAvailability::FULL ? 'FULL' : 'CLOSED') }}</span>
+            <p>{{ \App\Support\FormAvailability::message($availability) }}</p>
+            @if ($availability === \App\Support\FormAvailability::NOT_YET_OPEN && ($opensAt = \App\Support\FormAvailability::moment($form->settings['open_at'] ?? null)))
+                <p class="cb-receipt">Opens {{ $opensAt->format('j M Y, H:i') }} (South Africa time)</p>
+            @endif
+        </div>
+    </div>
+@elseif (! $this->passwordSatisfied())
     {{-- The gate (R-30 publishing controls): nothing of the document renders until the
          password the owner set is given. Enforced again server-side at submit. --}}
     <div class="cb-doc cb-doc--{{ $preset }}" style="{{ $docStyle }}">
@@ -249,6 +270,20 @@
                     <span>{{ $consentLabel }}</span>
                 </label>
                 @error('consentAccepted')<p class="cb-error" role="alert">{{ $message }}</p>@enderror
+            @endif
+
+            @if ($siteKey = \App\Support\HumanCheck::siteKey())
+                {{-- EA-2 (S-20): the optional human check, only when the owner switched it on. --}}
+                <div wire:ignore style="margin:12px 0 0;"
+                    x-data
+                    x-init="(() => {
+                        const draw = () => window.turnstile.render($el, { sitekey: @js($siteKey), callback: (t) => $wire.set('challengeToken', t, false) });
+                        if (window.turnstile) { draw(); return; }
+                        const s = document.createElement('script');
+                        s.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+                        s.async = true; s.onload = draw; document.head.appendChild(s);
+                    })()"></div>
+                @error('challengeToken')<p class="cb-error" role="alert">{{ $message }}</p>@enderror
             @endif
 
             @error('website')<p class="cb-error" role="alert">{{ $message }}</p>@enderror

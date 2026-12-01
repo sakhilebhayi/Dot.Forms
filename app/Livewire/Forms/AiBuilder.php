@@ -6,9 +6,11 @@ use App\Jobs\GenerateAiFormBlueprintJob;
 use App\Models\AiSuggestion;
 use App\Models\Form;
 use App\Models\Team;
+use App\Support\FieldTypes;
 use Illuminate\Contracts\Bus\Dispatcher;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 use Livewire\Attributes\Layout;
 use Livewire\Component;
@@ -41,6 +43,15 @@ class AiBuilder extends Component
         $this->validate([
             'prompt' => ['required', 'string', 'min:10', 'max:2000'],
         ]);
+
+        // EA-2 (S-12): each generation is a paid call to the AI provider.
+        $limiterKey = 'ai-generate:'.Auth::id();
+        if (RateLimiter::tooManyAttempts($limiterKey, 10)) {
+            $this->addError('prompt', 'That is the limit of ten drafts an hour. Please try again later.');
+
+            return;
+        }
+        RateLimiter::hit($limiterKey, 3600);
 
         /** @var array<string, mixed> $result */
         $result = app(Dispatcher::class)->dispatchSync(new GenerateAiFormBlueprintJob($this->prompt));
@@ -84,7 +95,7 @@ class AiBuilder extends Component
             'title' => ['required', 'string', 'max:255'],
             'description' => ['nullable', 'string'],
             'fields' => ['required', 'array', 'min:1'],
-            'fields.*.type' => ['required', 'string'],
+            'fields.*.type' => ['required', 'string', 'in:'.implode(',', FieldTypes::ALL)],
             'fields.*.label' => ['required', 'string', 'max:255'],
             'fields.*.placeholder' => ['nullable', 'string', 'max:255'],
             'fields.*.required' => ['boolean'],

@@ -45,7 +45,6 @@ class LogicV2Test extends TestCase
 
         // ALL: only one rule matching -- the field stays hidden, its required does not bite.
         Livewire::test(PublicView::class, ['slug' => $form->slug])
-            ->set('startedAt', now()->subSeconds(5)->timestamp)
             ->set('answers.'.$severity->id, 'Serious')
             ->set('answers.'.$injured->id, 'No')
             ->call('submit')
@@ -57,7 +56,6 @@ class LogicV2Test extends TestCase
         ])]);
 
         Livewire::test(PublicView::class, ['slug' => $form->slug])
-            ->set('startedAt', now()->subSeconds(5)->timestamp)
             ->set('answers.'.$severity->id, 'Serious')
             ->set('answers.'.$injured->id, 'No')
             ->call('submit')
@@ -83,21 +81,18 @@ class LogicV2Test extends TestCase
 
         // Small amount: neither dependent field may block.
         Livewire::test(PublicView::class, ['slug' => $form->slug])
-            ->set('startedAt', now()->subSeconds(5)->timestamp)
             ->set('answers.'.$amount->id, '500')
             ->call('submit')
             ->assertHasNoErrors();
 
         // Large amount: the motivation is required.
         Livewire::test(PublicView::class, ['slug' => $form->slug])
-            ->set('startedAt', now()->subSeconds(5)->timestamp)
             ->set('answers.'.$amount->id, '15000')
             ->call('submit')
             ->assertHasErrors(['answers.'.$motivation->id]);
 
         // No amount at all: the emptiness rule shows (and requires) the why field.
         Livewire::test(PublicView::class, ['slug' => $form->slug])
-            ->set('startedAt', now()->subSeconds(5)->timestamp)
             ->call('submit')
             ->assertHasErrors(['answers.'.$whyEmpty->id]);
     }
@@ -114,7 +109,6 @@ class LogicV2Test extends TestCase
         ], 'validation_rules' => ['required'], 'order' => 2]);
 
         Livewire::test(PublicView::class, ['slug' => $form->slug])
-            ->set('startedAt', now()->subSeconds(5)->timestamp)
             ->set('answers.'.$trigger->id, 'no')
             ->call('submit')
             ->assertHasNoErrors();

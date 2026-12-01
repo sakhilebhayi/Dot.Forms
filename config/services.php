@@ -43,4 +43,10 @@ return [
         'key' => env('GEMINI_API_KEY'),
     ],
 
+    // EA-2: optional human check on public forms. Off until both keys are set.
+    'turnstile' => [
+        'site_key' => env('TURNSTILE_SITE_KEY'),
+        'secret_key' => env('TURNSTILE_SECRET_KEY'),
+    ],
+
 ];

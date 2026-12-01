@@ -987,3 +987,6 @@ body.cb {
 .cb-claim .cb-claim__aside .cb-btn { height: 44px; }
 .cb-claim .cb-gate__foot { gap: 10px; }
 @media (max-width: 640px) { .cb-claim .cb-claim__go { width: 100%; } .cb-claim .cb-gate__foot { flex-direction: column; align-items: stretch; } }
+
+/* EA-2: links inside the desk (file downloads) are carbon blue, like every link. */
+.cb-fieldval a, .cb-modal-row a { color: var(--cb-carbon); text-decoration: underline; text-underline-offset: 2px; }

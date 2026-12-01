@@ -9,6 +9,7 @@ use App\Models\Team;
 use Illuminate\Contracts\Bus\Dispatcher;
 use Illuminate\Support\Facades\Gate;
 use Livewire\Attributes\Layout;
+use Livewire\Attributes\Locked;
 use Livewire\Component;
 
 #[Layout('components.layouts.app')]
@@ -20,6 +21,7 @@ class AiAnalytics extends Component
 
     public array $analysis = [];
 
+    #[Locked]
     public int $limit = 100;
 
     public function mount(Team $team, Form $form): void

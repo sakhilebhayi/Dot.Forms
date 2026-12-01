@@ -4,6 +4,7 @@ use App\Http\Controllers\Auth\EcosystemAuthController;
 use App\Http\Controllers\CspReportController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\GuardianHealthController;
+use App\Http\Controllers\RespondentFileController;
 use App\Http\Controllers\SchedulerProbeController;
 use App\Http\Controllers\StartFormController;
 use App\Http\Middleware\AllowFormEmbedding;
@@ -85,6 +86,11 @@ Route::middleware([
 
     Route::get('/teams/{team}/forms/{form}/submissions', Submissions::class)
         ->name('teams.forms.submissions');
+
+    // EA-2 (S-19): respondents' files, private, authorised and logged.
+    Route::get('/teams/{team}/forms/{form}/copies/{submission}/files/{field}', RespondentFileController::class)
+        ->whereNumber(['submission', 'field'])
+        ->name('teams.forms.copies.file');
 
     Route::get('/teams/{team}/forms/templates', Templates::class)
         ->name('teams.forms.templates');

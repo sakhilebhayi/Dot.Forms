@@ -340,7 +340,6 @@ class R52RolloutTest extends TestCase
         $form->fields()->create(['type' => 'text', 'label' => 'Your name', 'order' => 0, 'validation_rules' => ['required']]);
 
         Livewire::test(PublicView::class, ['slug' => $form->slug])
-            ->set('startedAt', now()->subMinute()->timestamp)
             ->call('submit')
             ->assertSee('Please answer “Your name”.')
             ->assertDontSee('The answers.');

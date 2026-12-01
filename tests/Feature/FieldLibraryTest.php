@@ -110,6 +110,7 @@ class FieldLibraryTest extends TestCase
     public function test_the_new_types_accept_valid_answers_and_record_them(): void
     {
         Storage::fake('public');
+        Storage::fake('local');
         [$owner, $form] = $this->ownerWithForm('happy-path');
 
         $make = fn (string $type, string $label, array $options = [], int $order = 1) => $form->fields()->create([
@@ -136,7 +137,6 @@ class FieldLibraryTest extends TestCase
         $png = base64_encode("\x89PNG\r\n\x1a\n".random_bytes(64));
 
         Livewire::test(PublicView::class, ['slug' => $form->slug])
-            ->set('startedAt', now()->subSeconds(5)->timestamp)
             ->set('answers.'.$phone->id, '+27 18 000 0000')
             ->set('answers.'.$urlF->id, 'https://mokoena.example')
             ->set('answers.'.$time->id, '14:30')
@@ -164,8 +164,10 @@ class FieldLibraryTest extends TestCase
         $this->assertSame('nov-2026', $data[$hidden->id]);
 
         // The signature became a real stored PNG, not base64 in the data column.
-        $this->assertStringStartsWith('forms/'.$form->id.'/signatures/', $data[$signature->id]);
-        Storage::disk('public')->assertExists($data[$signature->id]);
+        // EA-2 (S-19): on the private disk, never the public one.
+        $this->assertStringStartsWith('respondent-files/'.$form->id.'/signatures/', $data[$signature->id]);
+        Storage::disk('local')->assertExists($data[$signature->id]);
+        Storage::disk('public')->assertMissing($data[$signature->id]);
     }
 
     public function test_out_of_range_and_off_list_answers_are_refused(): void
@@ -179,7 +181,6 @@ class FieldLibraryTest extends TestCase
         $time = $form->fields()->create(['type' => 'time', 'label' => 'Opens', 'options' => ['field_key' => 't'], 'validation_rules' => FieldTypes::storedRules('time'), 'order' => 5]);
 
         Livewire::test(PublicView::class, ['slug' => $form->slug])
-            ->set('startedAt', now()->subSeconds(5)->timestamp)
             ->set('answers.'.$rating->id, 9)
             ->set('answers.'.$percent->id, 150)
             ->set('answers.'.$yesno->id, 'Maybe')
@@ -204,7 +205,6 @@ class FieldLibraryTest extends TestCase
         $signature = $form->fields()->create(['type' => 'signature', 'label' => 'Sign', 'options' => ['field_key' => 's'], 'validation_rules' => [], 'order' => 1]);
 
         Livewire::test(PublicView::class, ['slug' => $form->slug])
-            ->set('startedAt', now()->subSeconds(5)->timestamp)
             ->set('answers.'.$signature->id, 'data:text/html;base64,'.base64_encode('<script>1</script>'))
             ->call('submit')
             ->assertHasErrors(['answers.'.$signature->id]);
@@ -224,7 +224,6 @@ class FieldLibraryTest extends TestCase
             ->assertSee('page ', false);
 
         $component
-            ->set('startedAt', now()->subSeconds(5)->timestamp)
             ->set('answers.'.$one->id, 'Thabo')
             ->set('answers.'.$two->id, 'Mahikeng')
             ->set('answers.'.$break->id, 'should never be recorded')

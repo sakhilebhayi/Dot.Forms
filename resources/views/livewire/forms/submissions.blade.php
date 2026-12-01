@@ -103,7 +103,10 @@
                             @endif
                         </td>
                         @foreach ($shownFields as $field)
-                            <td class="cb-fieldval" data-label="{{ $field->label }}">{{ \App\Support\AnswerFormatter::format($submission->data[$field->id] ?? null) }}</td>
+                            @php
+                                $fileUrl = \App\Support\RespondentFiles::url($team, $form, $submission, $field);
+                            @endphp
+                            <td class="cb-fieldval" data-label="{{ $field->label }}">@if ($fileUrl)<a href="{{ $fileUrl }}">Download</a>@else{{ \App\Support\AnswerFormatter::format($submission->data[$field->id] ?? null) }}@endif</td>
                         @endforeach
                         <td class="cb-actcell"><button wire:click="viewSubmission({{ $submission->id }})" class="cb-btn cb-btn--quiet cb-btn--sm">Open the copy</button></td>
                     </tr>
@@ -141,10 +144,10 @@
                 </div>
             @endif
             <div style="display:grid;gap:12px;">
-                @foreach ($activeRows as $label => $value)
+                @foreach ($activeRows as $row)
                     <div style="border:1px solid var(--cb-boxline);border-radius:2px;padding:10px 12px;position:relative;background:var(--cb-sheet);">
-                        <p style="margin:0 0 3px;font-weight:600;font-size:13px;">{{ $label }}</p>
-                        <p style="margin:0;color:var(--cb-ink);overflow-wrap:break-word;border-bottom:1px dotted var(--cb-boxline);padding-bottom:3px;">{{ $value !== '' ? $value : '—' }}</p>
+                        <p style="margin:0 0 3px;font-weight:600;font-size:13px;">{{ $row['label'] }}</p>
+                        <p style="margin:0;color:var(--cb-ink);overflow-wrap:break-word;border-bottom:1px dotted var(--cb-boxline);padding-bottom:3px;">@if ($row['url'])<a href="{{ $row['url'] }}">{{ $row['value'] }} · download</a>@else{{ $row['value'] !== '' ? $row['value'] : '—' }}@endif</p>
                     </div>
                 @endforeach
             </div>

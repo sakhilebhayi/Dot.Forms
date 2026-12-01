@@ -3,7 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Models\Form;
-use Carbon\Carbon;
+use App\Support\FormAvailability;
 use Illuminate\Console\Command;
 
 class CloseExpiredForms extends Command
@@ -42,9 +42,10 @@ class CloseExpiredForms extends Command
                 continue;
             }
 
-            $closeAtTime = Carbon::parse($closeAt);
+            // Read in the business time zone, like the public form's own check (EA-2).
+            $closeAtTime = FormAvailability::moment($closeAt);
 
-            if ($closeAtTime->lessThanOrEqualTo($now)) {
+            if ($closeAtTime !== null && $closeAtTime->lessThanOrEqualTo($now)) {
                 $form->update([
                     'is_published' => false,
                 ]);

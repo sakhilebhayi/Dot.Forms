@@ -52,7 +52,6 @@ class ConditionalFieldLogicTest extends TestCase
         // Trigger answered "no" -- the dependent field stays hidden and
         // must not block submission even though it's marked required.
         $component
-            ->set('startedAt', now()->subSeconds(5)->timestamp)
             ->set('answers.'.$trigger->id, 'no')
             ->call('submit')
             ->assertHasNoErrors();
@@ -96,7 +95,6 @@ class ConditionalFieldLogicTest extends TestCase
         ]);
 
         Livewire::test(PublicView::class, ['slug' => $form->slug])
-            ->set('startedAt', now()->subSeconds(5)->timestamp)
             ->set('answers.'.$trigger->id, 'yes')
             ->set('answers.'.$dependent->id, '')
             ->call('submit')

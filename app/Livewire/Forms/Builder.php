@@ -85,6 +85,10 @@ class Builder extends Component
     #[Locked]
     public string $savedFingerprint = '';
 
+    /** Set only by "Remove the cover"; the stored cover path itself is never client input. */
+    #[Locked]
+    public bool $coverRemoved = false;
+
     public function mount(Team $team, Form $form): void
     {
         Gate::authorize('view', $team);
@@ -650,8 +654,9 @@ class Builder extends Component
                 'completion_redirect_url' => $validated['settings']['completion_redirect_url'] ?? null,
                 'completion_redirect_label' => $validated['settings']['completion_redirect_label'] ?? null,
                 // Server-set, never a text input: the stored path of the last cover upload
-                // (or null after "Remove the cover").
-                'cover_path' => $this->settings['cover_path'] ?? null,
+                // (or null after "Remove the cover"). Read from the database, not from the
+                // client-writable editor state (EA-2, S-11).
+                'cover_path' => $this->coverRemoved ? null : data_get($this->form->getOriginal('settings'), 'cover_path'),
                 // Publishing controls (R-30 leftovers). Only the HASH is ever stored;
                 // a new password replaces it, "remove" clears it, silence keeps it.
                 'access_password_hash' => ($validated['settings']['access_password_remove'] ?? false)
@@ -685,6 +690,10 @@ class Builder extends Component
             // so a field keeps its database id for life. Answers are stored by field id, so
             // the old delete-and-recreate detached every earlier answer on each save.
             $fieldWriter = new FieldWriter($this->form);
+            $storedFields = $this->form->fields()->get();
+            $storedImagePaths = $storedFields
+                ->mapWithKeys(fn ($f) => [(string) ($f->options['field_key'] ?? 'id-'.$f->id) => $f->options['image_path'] ?? null])
+                ->all();
 
             foreach ($validated['fields'] as $index => $field) {
                 $options = [];
@@ -716,7 +725,16 @@ class Builder extends Component
                     }
                 }
 
-                $imagePath = $field['image_path'] ?? null;
+                // Only the path the server stored for this element, never one the client
+                // typed (EA-2, S-11): a new upload replaces it.
+                $imagePath = $storedImagePaths[(string) ($this->fields[$index]['key'] ?? '')]
+                    ?? $storedImagePaths['id-'.(int) ($this->fields[$index]['id'] ?? 0)]
+                    ?? null;
+                // A duplicated element carries its source's picture: accepted only when it
+                // is a path this form already stored.
+                if ($imagePath === null && in_array($field['image_path'] ?? null, array_filter($storedImagePaths), true)) {
+                    $imagePath = $field['image_path'];
+                }
                 if ($field['type'] === 'image' && isset($this->elementImages[$index])) {
                     $imagePath = $this->elementImages[$index]->store(
                         'form-media/'.$this->form->id,
@@ -802,6 +820,7 @@ class Builder extends Component
         $this->savedFingerprint = $this->fingerprint();
         $this->logoUpload = null;
         $this->coverUpload = null;
+        $this->coverRemoved = false;
         $this->elementImages = [];
         $this->lastSavedAt = now()->format('H:i');
 
@@ -1060,6 +1079,7 @@ class Builder extends Component
     {
         $this->settings['cover_path'] = null;
         $this->coverUpload = null;
+        $this->coverRemoved = true;
     }
 
     public function cancelRejectIntegration(): void

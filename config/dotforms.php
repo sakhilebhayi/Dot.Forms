@@ -9,6 +9,14 @@ return [
     'forms' => [
         'upload_disk' => env('DOTFORMS_UPLOAD_DISK', env('FILESYSTEM_DISK', 'public')),
         'min_submit_seconds' => env('DOTFORMS_MIN_SUBMIT_SECONDS', 2),
+        // EA-2: respondents' files and signatures live on a PRIVATE disk and are only
+        // served through the authorised download route. Builder media (logos, covers)
+        // stay on upload_disk.
+        'respondent_disk' => env('DOTFORMS_RESPONDENT_DISK', 'local'),
+        // Open and close dates are typed as local times and read in this zone.
+        'timezone' => env('DOTFORMS_TIMEZONE', 'Africa/Johannesburg'),
+        // Copies one form accepts per hour across every address (0 = no ceiling).
+        'max_copies_per_hour' => (int) env('DOTFORMS_MAX_COPIES_PER_HOUR', 300),
     ],
 
     'queues' => [

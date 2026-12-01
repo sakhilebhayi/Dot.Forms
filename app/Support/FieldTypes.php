@@ -137,17 +137,18 @@ class FieldTypes
     public static function storedRules(string $type): array
     {
         return match ($type) {
-            'email' => ['email'],
-            'url' => ['url'],
+            // EA-2 (S-23): every free value has a ceiling, not only a type.
+            'email' => ['email', 'max:254'],
+            'url' => ['url', 'max:2048'],
             'phone' => ['regex:/^[0-9+()\\-\\s]{6,20}$/'],
-            'number' => ['numeric'],
-            'currency' => ['numeric', 'min:0'],
+            'number' => ['numeric', 'min:-999999999999999', 'max:999999999999999'],
+            'currency' => ['numeric', 'min:0', 'max:999999999999999'],
             'percentage' => ['numeric', 'min:0', 'max:100'],
             'rating' => ['integer', 'min:1', 'max:5'],
             'scale' => ['integer', 'min:0', 'max:10'],
-            'date' => ['date'],
+            'date' => ['date', 'max:40'],
             'time' => ['date_format:H:i'],
-            'datetime' => ['date'],
+            'datetime' => ['date', 'max:40'],
             'yesno' => ['in:Yes,No'],
             default => [],
         };
@@ -171,11 +172,11 @@ class FieldTypes
 
         return match ($field->type) {
             'matrix' => array_merge(
-                ['answers.'.$id => $required ? ['required', 'array', 'size:'.max(1, count($rows))] : ['nullable', 'array']],
+                ['answers.'.$id => $required ? ['required', 'array', 'size:'.max(1, count($rows))] : ['nullable', 'array', 'max:'.max(1, count($rows))]],
                 ['answers.'.$id.'.*' => $choices === [] ? ['string', 'max:255'] : [$choiceRule]],
             ),
             'ranking' => [
-                'answers.'.$id => $required ? ['required', 'array', 'size:'.max(1, count($choices))] : ['nullable', 'array'],
+                'answers.'.$id => $required ? ['required', 'array', 'size:'.max(1, count($choices))] : ['nullable', 'array', 'max:'.max(1, count($choices) ?: 50)],
                 'answers.'.$id.'.*' => array_merge(['distinct'], $choices === [] ? ['string', 'max:255'] : [$choiceRule]),
             ],
             'address' => [
@@ -187,7 +188,7 @@ class FieldTypes
             ],
             'calculated' => [], // computed server-side at submit; never user input
             'multiselect' => [
-                'answers.'.$id => array_merge($base, ['array']),
+                'answers.'.$id => array_merge($base, ['array', 'max:'.max(1, count($choices) ?: 50)]),
                 'answers.'.$id.'.*' => $choices === [] ? ['string', 'max:255'] : [$choiceRule],
             ],
             'select', 'radio' => [
