@@ -1,0 +1,77 @@
+name: Answer repair
+
+# EA-1 (F-01): runs `php artisan forms:repair-answer-keys` on the host. Fixed command on
+# purpose -- this workflow must never become a general remote shell.
+#   mode=dry-run  reports what would be re-attached (record ids and counts only, no answers)
+#   mode=apply    writes it; needs confirm=apply and a verified backup taken first
+#                 (InfoDot backups.yml mode=run then mode=verify, keys=forms)
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'dry-run or apply'
+        required: true
+        default: 'dry-run'
+        type: choice
+        options: ['dry-run', 'apply']
+      confirm:
+        description: 'apply only: type "apply"'
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: forms-production-deploy
+  cancel-in-progress: false
+
+jobs:
+  repair:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check the inputs
+        env:
+          MODE: ${{ inputs.mode }}
+          CONFIRM: ${{ inputs.confirm }}
+        run: |
+          case "$MODE" in
+            dry-run) ;;
+            apply) [ "$CONFIRM" = "apply" ] || { echo "::error::apply needs confirm=apply"; exit 1; } ;;
+            *) echo "::error::unknown mode"; exit 1 ;;
+          esac
+
+      - name: Set up SSH
+        env:
+          KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          KNOWN: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          mkdir -p ~/.ssh
+          printf '%s\n' "$KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "$KNOWN" > ~/.ssh/known_hosts
+
+      - name: Run on the host
+        env:
+          MODE: ${{ inputs.mode }}
+          DUSER: ${{ secrets.DEPLOY_USER }}
+          DHOST: ${{ secrets.DEPLOY_HOST }}
+          DPATH: ${{ secrets.DEPLOY_PATH }}
+        run: |
+          ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=yes "$DUSER@$DHOST" \
+              SITE="$DHOST" APP="$DPATH" MODE="$MODE" 'bash -s' <<'RUN'
+          set -euo pipefail
+          if [ -z "$APP" ]; then
+            A="$(find "$HOME/$SITE" -maxdepth 2 -name artisan -type f -exec dirname {} \; | sort -u)"
+            [ "$(printf '%s\n' "$A" | grep -c .)" = 1 ] || { echo "expected exactly one Laravel app under the docroot" >&2; exit 1; }
+            APP="$A"
+          fi
+          cd "$APP"
+          PHP=php
+          if [ "$MODE" = "apply" ]; then
+            "$PHP" artisan forms:repair-answer-keys --apply --no-interaction
+          else
+            "$PHP" artisan forms:repair-answer-keys --no-interaction
+          fi
+          RUN
