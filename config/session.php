@@ -169,7 +169,8 @@ return [
     |
     */
 
-    'secure' => env('SESSION_SECURE_COOKIE'),
+    // EA-5 (S-15): in production the session cookie is HTTPS-only whatever the host's .env says; elsewhere SESSION_SECURE_COOKIE decides.
+    'secure' => env('APP_ENV') === 'production' ? true : env('SESSION_SECURE_COOKIE'),
 
     /*
     |--------------------------------------------------------------------------

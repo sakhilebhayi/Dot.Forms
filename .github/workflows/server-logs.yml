@@ -1,10 +1,13 @@
 name: Server Logs
 
-# Read-only: tail the newest Laravel log so failures are diagnosable without
-# shell access. Fixed command on purpose -- this workflow must never become a
-# general remote shell.
+# Read-only: tail the newest APPLICATION log (laravel.log, or the daily laravel-YYYY-MM-DD.log) so failures are
+# diagnosable without shell access, then the last minute of each cron log. Fixed command on purpose -- this workflow
+# must never become a general remote shell.
 on:
   workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   logs:
@@ -53,11 +56,18 @@ jobs:
               'bash -s' <<'LOGS'
           set -euo pipefail
           cd "$DEPLOY_PATH"
-          latest=$(ls -1t storage/logs/*.log 2>/dev/null | head -1 || true)
+          # EA-5 (O-03): the newest *.log is always a cron log, never the application's. Pick laravel.log or the newest
+          # laravel-*.log (the daily channel), and show the cron logs separately: each keeps only its last minute of output.
+          latest=$(ls -1t storage/logs/laravel.log storage/logs/laravel-*.log 2>/dev/null | head -1 || true)
           if [ -z "$latest" ]; then
-            echo "No log files in storage/logs."
-            exit 0
+            echo "No application log (laravel.log or laravel-*.log) in storage/logs."
+          else
+            echo "== $latest (last 120 lines)"
+            tail -120 "$latest"
           fi
-          echo "== $latest (last 120 lines)"
-          tail -120 "$latest"
+          for cron in storage/logs/cron-*.log; do
+            [ -f "$cron" ] || continue
+            echo "== $cron (last run, up to 15 lines)"
+            tail -15 "$cron"
+          done
           LOGS

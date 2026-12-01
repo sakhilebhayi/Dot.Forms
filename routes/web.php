@@ -33,6 +33,7 @@ use Laravel\Fortify\Features;
 use Laravel\Jetstream\Jetstream;
 
 Route::post('/auth/ecosystem', [EcosystemAuthController::class, 'handle'])
+    ->middleware('throttle:30,1,ecosystem-auth')   // EA-5 (S-14): per address, a flood of guessed tokens is turned away
     ->withoutMiddleware(['Illuminate\Foundation\Http\Middleware\PreventRequestForgery', 'Illuminate\Foundation\Http\Middleware\VerifyCsrfToken', 'Illuminate\Foundation\Http\Middleware\ValidateCsrfToken'])->name('auth.ecosystem');
 
 // Browsers POST Content-Security-Policy violation reports here (the policy is report-only, see SecurityHeaders). The browser sends
@@ -46,6 +47,14 @@ Route::post('/csp-report', CspReportController::class)
 // Links minted before the token moved into a POST body carried it in the URL. They are no longer honoured:
 // the visitor is sent to the normal sign-in page and the token in the URL is never read.
 Route::get('/auth/ecosystem', [EcosystemAuthController::class, 'legacy']);
+
+// EA-5 (O-08): RFC 9116 contact. Answered by the app as well as by the file, so it works while the web server's document root is
+// the folder above public/.
+Route::get('/.well-known/security.txt', function () {
+    abort_unless(is_file(public_path('.well-known/security.txt')), 404);
+
+    return response(file_get_contents(public_path('.well-known/security.txt')), 200, ['Content-Type' => 'text/plain; charset=UTF-8']);
+})->name('security.txt');
 
 Route::get('/', function () {
     return view('welcome');

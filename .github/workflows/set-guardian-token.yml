@@ -16,6 +16,9 @@ concurrency:
   group: forms-production-deploy
   cancel-in-progress: false
 
+permissions:
+  contents: read
+
 jobs:
   provision:
     name: Set GUARDIAN_TOKEN on forms.infodot.co.za
@@ -70,27 +73,35 @@ jobs:
           echo "APP_PATH=$APP" >> "$GITHUB_ENV"
           echo "App directory: ${APP#/home/}"
 
+      # EA-5 (O-07): the token travels on the ssh standard input into a owner-only file, never on a command line (a process
+      # list or the runner's trace would show it), and .env is rewritten in place so its owner and permissions stay.
       - name: Provision token
+        env:
+          GUARDIAN_TOKEN: ${{ secrets.GUARDIAN_TOKEN }}
         run: |
+          printf '%s' "$GUARDIAN_TOKEN" | ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=yes \
+              "${{ secrets.DEPLOY_USER }}@${{ secrets.DEPLOY_HOST }}" \
+              "umask 077; cat > '$APP_PATH/.guardian-token.in'"
           ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=yes \
               "${{ secrets.DEPLOY_USER }}@${{ secrets.DEPLOY_HOST }}" \
               DEPLOY_PATH="$APP_PATH" \
-              GUARDIAN_TOKEN="${{ secrets.GUARDIAN_TOKEN }}" \
               'bash -s' <<'PROVISION'
           set -euo pipefail
           cd "$DEPLOY_PATH"
           PHP=php
+          trap 'rm -f .guardian-token.in .env.guardian-tmp' EXIT
 
-          # Idempotent upsert: drop any existing GUARDIAN_TOKEN line, append
-          # the current one. Never echo the value.
+          # Idempotent upsert: drop any existing GUARDIAN_TOKEN line, append the current one. Never echo the value.
+          [ -s .guardian-token.in ] || { echo "::error::the token did not arrive"; exit 1; }
           touch .env
           grep -v '^GUARDIAN_TOKEN=' .env > .env.guardian-tmp || true
-          printf 'GUARDIAN_TOKEN=%s\n' "$GUARDIAN_TOKEN" >> .env.guardian-tmp
-          mv .env.guardian-tmp .env
+          { printf 'GUARDIAN_TOKEN='; cat .guardian-token.in; printf '\n'; } >> .env.guardian-tmp
+          # Write through the existing file so its owner, group and mode are kept.
+          cat .env.guardian-tmp > .env
 
-          # This app does not cache its config (it calls env() outside config/), so
-          # only a stale cache from an earlier release needs clearing.
+          # EA-5: the configuration is cached on deploy now, so a new value needs the cache rebuilt.
           $PHP artisan config:clear
+          $PHP artisan config:cache || true
           echo "GUARDIAN_TOKEN provisioned."
           PROVISION
 

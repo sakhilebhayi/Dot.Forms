@@ -300,7 +300,7 @@
             </div>
         </footer>
 
-        <script>
+        <script nonce="{{ \Illuminate\Support\Facades\Vite::cspNonce() }}">
             // Scroll-reveal, respects prefers-reduced-motion
             if (window.matchMedia('(prefers-reduced-motion: no-preference)').matches && 'IntersectionObserver' in window) {
                 const io = new IntersectionObserver((entries) => {

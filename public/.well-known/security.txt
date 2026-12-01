@@ -1,0 +1,6 @@
+# Dot.Forms vulnerability disclosure (RFC 9116)
+Contact: mailto:privacy@infodot.co.za
+Policy: https://github.com/sakhilebhayi/Dot.Forms/blob/main/SECURITY.md
+Expires: 2027-09-30T00:00:00.000Z
+Preferred-Languages: en
+Canonical: https://forms.infodot.co.za/.well-known/security.txt
