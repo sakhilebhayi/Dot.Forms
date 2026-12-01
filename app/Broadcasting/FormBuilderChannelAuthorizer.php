@@ -15,8 +15,10 @@ use Illuminate\Support\Facades\Gate;
  * verify this logic.
  *
  * Mirrors Builder::mount()'s own access check (team access, or a per-form
- * editor/viewer/owner FormUserRole) rather than just team membership -- a
- * form can be shared with someone outside its owning team.
+ * editor/viewer/owner FormUserRole). EA-1/EA-5 (S-17): every form right starts
+ * with CURRENT membership of the form's company, so someone who has left it (a
+ * removed member, a creator who moved on, a leftover form role) is refused on
+ * the presence channel too, checked here as well as inside the model.
  */
 class FormBuilderChannelAuthorizer
 {
@@ -28,6 +30,10 @@ class FormBuilderChannelAuthorizer
         $form = Form::withoutTeamScope()->with('team')->find($formId);
 
         if (! $form) {
+            return false;
+        }
+
+        if (! $form->team || ! $user->belongsToTeam($form->team)) {
             return false;
         }
 

@@ -135,6 +135,16 @@ class EcosystemAuthController extends Controller
         // Auth::login() also regenerates the session id (no fixation).
         Auth::login($user);
 
+        // EA-5 (S-14): remember who InfoDot said this is and when, the same record a central sign-in leaves, so a back-channel
+        // sign-out from InfoDot ends this session too (EnforceSsoRevocation). Without a linked InfoDot identity there is nothing
+        // to match a sign-out against, and nothing is written.
+        if (is_string($user->infodot_user_uuid ?? null) && $user->infodot_user_uuid !== '') {
+            $request->session()->put('dotsso.session', [
+                'sub' => $user->infodot_user_uuid,
+                'at_ms' => (int) floor(microtime(true) * 1000),
+            ]);
+        }
+
         // R-50: what InfoDot said about the person's personal workspace for this platform, kept with the sign-in so
         // the local personal team is not a way round the company's entitlement. No key: nothing is remembered.
         $personal = collect($identity['teams'] ?? [])->first(fn ($t) => is_array($t) && ($t['personal'] ?? false) === true);

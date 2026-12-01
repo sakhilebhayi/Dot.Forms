@@ -1,0 +1,26 @@
+# EA-5 (S-08): weekly update pull requests so an advisory is patched before it blocks CI (composer audit and npm audit
+# gate the quality check). Grouped so a week's updates arrive as one reviewable pull request per ecosystem.
+version: 2
+updates:
+  - package-ecosystem: composer
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    groups:
+      php-dependencies:
+        patterns: ['*']
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    groups:
+      js-dependencies:
+        patterns: ['*']
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly

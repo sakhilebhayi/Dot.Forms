@@ -39,7 +39,7 @@ class AiFormGenerator
             $response = Http::withToken($key)
                 ->timeout(20)
                 ->post('https://api.openai.com/v1/chat/completions', [
-                    'model' => env('OPENAI_MODEL', 'gpt-4.1-mini'),
+                    'model' => config('services.openai.model', 'gpt-4.1-mini'),
                     'temperature' => 0.2,
                     'messages' => [
                         [

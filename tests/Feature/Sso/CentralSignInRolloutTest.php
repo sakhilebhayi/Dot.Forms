@@ -112,7 +112,8 @@ class CentralSignInRolloutTest extends TestCase
 
     public function test_the_posts_work_while_both_locks_are_off(): void
     {
-        $this->post('/forgot-password', ['email' => 'a@b.test'])->assertSessionHasErrors('email');
+        // EA-5 (S-13): an unknown address is answered like a known one, so the reset form no longer reports "no such user".
+        $this->post('/forgot-password', ['email' => 'a@b.test'])->assertSessionHasNoErrors()->assertSessionHas('status');
         $this->post('/login', ['email' => 'a@b.test', 'password' => 'x'])->assertSessionHasErrors('email');
     }
 

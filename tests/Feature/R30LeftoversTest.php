@@ -176,14 +176,20 @@ class R30LeftoversTest extends TestCase
         $locked = $this->makeForm($owner);
         $this->get(route('forms.public', ['slug' => $locked->slug]))
             ->assertOk()
-            ->assertHeader('X-Frame-Options', 'SAMEORIGIN')
-            ->assertHeaderMissing('Content-Security-Policy');
+            ->assertHeader('X-Frame-Options', 'SAMEORIGIN');
+        $this->assertStringContainsString("frame-ancestors 'self'", (string) $this->get(route('forms.public', ['slug' => $locked->slug]))->headers->get('Content-Security-Policy'));
 
         $open = $this->makeForm($owner, ['allow_embed' => true]);
         $this->get(route('forms.public', ['slug' => $open->slug]))
             ->assertOk()
-            ->assertHeader('Content-Security-Policy', 'frame-ancestors *')
             ->assertHeaderMissing('X-Frame-Options');
+
+        // EA-5: the owner's framing rule is merged into the enforced policy; the rest of the policy still applies.
+        $policy = (string) $this->get(route('forms.public', ['slug' => $open->slug]))->headers->get('Content-Security-Policy');
+        $this->assertStringContainsString('frame-ancestors *;', $policy);
+        $this->assertStringNotContainsString("frame-ancestors 'self'", $policy);
+        $this->assertStringContainsString("object-src 'none'", $policy);
+        $this->assertStringContainsString("'nonce-", $policy);
     }
 
     public function test_the_builder_renders_the_share_section_with_a_qr_and_the_export_carries_the_decision(): void
