@@ -25,7 +25,21 @@ class FormSubmissionsExport implements FromArray, WithHeadings
             ->values()
             ->all();
 
-        return array_merge(['Submission ID', 'Submitted At', 'Status', 'Held By', 'Decision', 'Decided By', 'Decided At'], $labels);
+        return array_map([self::class, 'safeCell'], array_merge(['Submission ID', 'Submitted At', 'Status', 'Held By', 'Decision', 'Decided By', 'Decided At', 'Consent Given At'], $labels));
+    }
+
+    /**
+     * EA-3 (S-06): a respondent's answer must never become a live spreadsheet formula
+     * (=HYPERLINK, =WEBSERVICE...). A leading = + - @ tab or carriage return gets a
+     * quote, the OWASP rule for CSV injection.
+     */
+    public static function safeCell(mixed $value): mixed
+    {
+        if (is_string($value) && $value !== '' && in_array($value[0], ['=', '+', '-', '@', "\t", "\r"], true)) {
+            return "'".$value;
+        }
+
+        return $value;
     }
 
     public function array(): array
@@ -48,6 +62,7 @@ class FormSubmissionsExport implements FromArray, WithHeadings
                 $submission->decision ? strtoupper($submission->decision) : '',
                 $submission->decider->name ?? '',
                 $submission->decided_at?->toDateTimeString() ?? '',
+                $submission->consent_at?->toDateTimeString() ?? '',
             ];
 
             foreach ($this->form->fields->filter(fn ($f) => FieldTypes::collectsAnswer($f->type))->whereIn('id', $this->fieldIds) as $field) {
@@ -63,7 +78,7 @@ class FormSubmissionsExport implements FromArray, WithHeadings
                         : collect($value)->map(fn ($v, $k) => $k.': '.$v)->implode('; ');
                 }
 
-                $row[] = (string) ($value ?? '');
+                $row[] = self::safeCell((string) ($value ?? ''));
             }
 
             $rows[] = $row;

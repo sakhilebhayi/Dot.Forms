@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Form;
+use App\Models\FormAuditEvent;
 use App\Models\Team;
 use App\Support\RespondentFiles;
 use Illuminate\Support\Facades\Auth;
@@ -35,6 +36,8 @@ class RespondentFileController extends Controller
         $disk = Storage::disk(RespondentFiles::disk());
 
         abort_unless($path !== null && $disk->exists($path), 404);
+
+        FormAuditEvent::record((int) $team->id, (int) $form->id, 'file.downloaded', ['submission_id' => $copy->id, 'field_id' => $fileField->id]);
 
         Log::info('security.respondent_file.download', [
             'form_id' => $form->id,

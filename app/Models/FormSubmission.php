@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\RespondentFiles;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -12,6 +13,10 @@ use Illuminate\Support\Carbon;
  * @property int $form_id
  * @property Carbon|null $created_at
  * @property Carbon|null $submitted_at
+ * @property Carbon|null $consent_at
+ * @property string|null $consent_text
+ * @property string|null $ip_address
+ * @property string|null $user_agent
  * @property Carbon|null $decided_at
  * @property string|null $decision
  * @property string|null $client_token
@@ -57,7 +62,19 @@ class FormSubmission extends Model
         'decision',
         'decided_by',
         'decided_at',
+        'consent_at',
+        'consent_text',
     ];
+
+    protected static function booted(): void
+    {
+        // EA-3 (D-02): a copy's files and signature go with it. Every deletion path
+        // (desk, retention, erasure, form or team deletion) deletes models one by one so
+        // this always runs.
+        static::deleted(function (FormSubmission $copy): void {
+            RespondentFiles::deleteFor($copy);
+        });
+    }
 
     /** The desk's approval stamp outcomes (R-30 leftovers). */
     public const DECISIONS = ['approved', 'rejected'];
@@ -85,6 +102,7 @@ class FormSubmission extends Model
             'data' => 'array',
             'submitted_at' => 'datetime',
             'decided_at' => 'datetime',
+            'consent_at' => 'datetime',
             'completion_seconds' => 'integer',
             'quiz_score' => 'integer',
             'quiz_max_score' => 'integer',
@@ -94,6 +112,7 @@ class FormSubmission extends Model
     /**
      * Get the form this submission belongs to.
      */
+    /** @return BelongsTo<Form, $this> */
     public function form(): BelongsTo
     {
         return $this->belongsTo(Form::class);

@@ -73,6 +73,24 @@ final class RespondentFiles
         ]);
     }
 
+    /** Deletes the files and signatures one copy holds (EA-3, D-02). */
+    public static function deleteFor(FormSubmission $copy): void
+    {
+        $disk = Storage::disk(self::disk());
+
+        foreach ((array) ($copy->data ?? []) as $value) {
+            if (($path = self::ownedPath($value, (int) $copy->form_id)) !== null) {
+                $disk->delete($path);
+            }
+        }
+    }
+
+    /** Deletes every respondent file a form ever received (EA-3, D-02). */
+    public static function deleteForm(int $formId): void
+    {
+        Storage::disk(self::disk())->deleteDirectory(self::folder($formId));
+    }
+
     /** A stored answer that is one of this form's own respondent files, or null. */
     public static function ownedPath(mixed $value, int $formId): ?string
     {

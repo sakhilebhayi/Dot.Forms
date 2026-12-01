@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Models\Concerns\HasTeamScope;
 use App\Services\PublicFormCache;
+use App\Support\RespondentFiles;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -35,6 +36,13 @@ class Form extends Model
 
     protected static function booted(): void
     {
+        // EA-3 (D-02): deleting a form deletes its copies one by one (so each copy's
+        // files go too), then whatever is left in its private folder.
+        static::deleting(function (Form $form): void {
+            $form->submissions()->chunkById(200, fn ($copies) => $copies->each->delete());
+        });
+        static::deleted(fn (Form $form) => RespondentFiles::deleteForm((int) $form->id));
+
         // The public view caches this form by slug (see PublicFormCache):
         // any save or delete, including publish/unpublish/archive/close and
         // a slug change, must drop the cached copy under both the new and

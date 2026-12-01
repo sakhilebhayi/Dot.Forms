@@ -598,6 +598,8 @@ class Builder extends Component
             'settings.completion_title' => ['nullable', 'string', 'max:120'],
             'settings.completion_show_another' => ['boolean'],
             'settings.completion_redirect_url' => ['nullable', 'url:http,https', 'max:2048'],
+            'settings.privacy_url' => ['nullable', 'url:http,https', 'max:2048'],
+            'settings.integrations_include_device' => ['boolean'],
             'settings.completion_redirect_label' => ['nullable', 'string', 'max:60'],
             'settings.crm_provider' => ['nullable', 'in:none,hubspot,pipedrive,generic'],
             'settings.crm_webhook_url' => ['nullable', 'url', 'max:2048', new SafeWebhookUrl],
@@ -652,6 +654,8 @@ class Builder extends Component
                 'completion_title' => $validated['settings']['completion_title'] ?? null,
                 'completion_show_another' => (bool) ($validated['settings']['completion_show_another'] ?? false),
                 'completion_redirect_url' => $validated['settings']['completion_redirect_url'] ?? null,
+                'privacy_url' => $validated['settings']['privacy_url'] ?? null,
+                'integrations_include_device' => (bool) ($validated['settings']['integrations_include_device'] ?? false),
                 'completion_redirect_label' => $validated['settings']['completion_redirect_label'] ?? null,
                 // Server-set, never a text input: the stored path of the last cover upload
                 // (or null after "Remove the cover"). Read from the database, not from the
@@ -912,6 +916,8 @@ class Builder extends Component
             'completion_show_another' => false,
             'completion_redirect_url' => null,
             'completion_redirect_label' => null,
+            'privacy_url' => null,
+            'integrations_include_device' => false,
             'cover_path' => null,
             'access_password_hash' => null,
             'access_password_new' => null,
@@ -1135,6 +1141,10 @@ class Builder extends Component
         $sanitized = preg_replace('/@import\s+[^;]+;?/i', '', $sanitized) ?? '';
         $sanitized = preg_replace('/expression\s*\([^)]*\)/i', '', $sanitized) ?? '';
         $sanitized = preg_replace('/javascript\s*:/i', '', $sanitized) ?? '';
+        // EA-3 (S-25): no outside fetches -- a remote url() or @font-face would hand every
+        // respondent's IP address to a third party. Only data: URLs survive.
+        $sanitized = preg_replace('/url\s*\(\s*([\'"]?)\s*(?!data:)[^)]*\)/i', 'none', $sanitized) ?? '';
+        $sanitized = preg_replace('/@font-face\s*\{[^}]*\}/i', '', $sanitized) ?? '';
 
         return trim($sanitized);
     }

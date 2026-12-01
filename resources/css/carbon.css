@@ -990,3 +990,9 @@ body.cb {
 
 /* EA-2: links inside the desk (file downloads) are carbon blue, like every link. */
 .cb-fieldval a, .cb-modal-row a { color: var(--cb-carbon); text-decoration: underline; text-underline-offset: 2px; }
+
+/* EA-3: the respondent notice under the submit button, and a button that reads as a link. */
+.cb-doc__notice { margin: 10px 0 0; font-size: 12.5px; line-height: 1.5; }
+.cb-doc__notice a, .cb-linkbtn { color: var(--cbd-accent, var(--cb-carbon)); text-decoration: underline; text-underline-offset: 2px; }
+.cb-linkbtn { background: none; border: 0; padding: 0; font: inherit; cursor: pointer; }
+.cb-linkbtn:focus-visible { outline: 2px solid var(--cb-carbon); outline-offset: 2px; }

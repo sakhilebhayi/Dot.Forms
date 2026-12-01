@@ -38,8 +38,9 @@ class FormSubmissionIntegrationDispatcher
             'submission' => [
                 'id' => $submission->id,
                 'submitted_at' => optional($submission->submitted_at)?->toIso8601String(),
-                'ip_address' => $submission->ip_address,
-                'user_agent' => $submission->user_agent,
+                // EA-3 (D-08): device details leave Dot.Forms only when the owner chose so.
+                'ip_address' => ($settings['integrations_include_device'] ?? false) ? $submission->ip_address : null,
+                'user_agent' => ($settings['integrations_include_device'] ?? false) ? $submission->user_agent : null,
                 'data' => $submission->data,
                 'resolved_data' => $this->resolvedData($form, $submission),
             ],

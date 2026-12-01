@@ -527,8 +527,18 @@
                     @endif
                     <div class="cb-field">
                         <label class="cb-label" for="fb-data-retention-days">Data Retention (days)</label>
-                        <input id="fb-data-retention-days" type="number" min="1" wire:model.live="settings.retention_days" class="cb-input" />
+                        <input id="fb-data-retention-days" type="number" min="1" wire:model.live="settings.retention_days" class="cb-input" aria-describedby="fb-retention-help" />
+                        <p id="fb-retention-help" class="cb-help">Copies older than this are deleted, files and signatures included. Empty keeps them until you delete them.</p>
                     </div>
+                    <div class="cb-field">
+                        <label class="cb-label" for="fb-privacy-url">Your privacy notice (link, optional)</label>
+                        <input id="fb-privacy-url" type="url" wire:model.live="settings.privacy_url" class="cb-input" placeholder="https://" aria-describedby="fb-privacy-help" />
+                        <p id="fb-privacy-help" class="cb-help">Shown under the submit button. Without it, respondents are pointed to the Dot.Forms privacy policy.</p>
+                    </div>
+                    <label class="cb-check" style="margin:0 0 10px;">
+                        <input type="checkbox" wire:model.live="settings.integrations_include_device" />
+                        <span>Send the respondent's IP address and browser to connected services (off: answers only)</span>
+                    </label>
                 </div>
             </details>
 
