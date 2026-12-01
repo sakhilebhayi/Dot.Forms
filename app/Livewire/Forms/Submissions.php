@@ -2,9 +2,10 @@
 
 namespace App\Livewire\Forms;
 
-use App\Exports\FormSubmissionsExport;
+use App\Jobs\BuildSubmissionsExportJob;
 use App\Models\Form;
 use App\Models\FormAuditEvent;
+use App\Models\FormExport;
 use App\Models\FormSubmission;
 use App\Models\Team;
 use App\Support\AnswerFormatter;
@@ -20,7 +21,6 @@ use Livewire\Attributes\Locked;
 use Livewire\Attributes\Url;
 use Livewire\Component;
 use Livewire\WithPagination;
-use Maatwebsite\Excel\Facades\Excel;
 
 #[Layout('components.layouts.app')]
 class Submissions extends Component
@@ -239,35 +239,64 @@ class Submissions extends Component
         session()->flash('status', 'Selected submissions deleted.');
     }
 
-    public function exportCsv()
+    /** EA-6 (P-02): an export is built on the queue and offered below when it is ready. */
+    public function exportCsv(): void
     {
-        $this->authorizeView();
-        FormAuditEvent::record((int) $this->team->id, (int) $this->form->id, 'copies.exported', ['format' => 'csv']);
-
-        return Excel::download(
-            new FormSubmissionsExport($this->form->fresh('fields'), $this->effectiveFieldIds()),
-            'form-'.$this->form->id.'-submissions.csv',
-            \Maatwebsite\Excel\Excel::CSV
-        );
+        $this->queueExport('csv');
     }
 
-    public function exportExcel()
+    public function exportExcel(): void
     {
         $this->authorizeView();
 
         if (! extension_loaded('zip')) {
             session()->flash('status', 'XLSX export requires the PHP zip extension. Exporting CSV instead.');
+            $this->queueExport('csv');
 
-            return $this->exportCsv();
+            return;
         }
 
-        FormAuditEvent::record((int) $this->team->id, (int) $this->form->id, 'copies.exported', ['format' => 'xlsx']);
+        if ($this->form->submissions()->count() > (int) config('dotforms.exports.xlsx_max_rows', 20000)) {
+            session()->flash('status', 'There are too many copies for an Excel file. Exporting CSV instead, which opens in Excel too.');
+            $this->queueExport('csv');
 
-        return Excel::download(
-            new FormSubmissionsExport($this->form->fresh('fields'), $this->effectiveFieldIds()),
-            'form-'.$this->form->id.'-submissions.xlsx',
-            \Maatwebsite\Excel\Excel::XLSX
-        );
+            return;
+        }
+
+        $this->queueExport('xlsx');
+    }
+
+    protected function queueExport(string $format): void
+    {
+        $this->authorizeView();
+        FormExport::prune();
+
+        $waiting = FormExport::query()
+            ->where('form_id', $this->form->id)
+            ->where('user_id', Auth::id())
+            ->where('status', FormExport::PENDING)
+            ->count();
+
+        if ($waiting >= FormExport::MAX_PENDING) {
+            session()->flash('status', 'You already have exports being prepared for this form. Wait for one to finish.');
+
+            return;
+        }
+
+        $export = FormExport::query()->create([
+            'team_id' => $this->team->id,
+            'form_id' => $this->form->id,
+            'user_id' => Auth::id(),
+            'format' => $format,
+            'field_ids' => $this->effectiveFieldIds(),
+            'status' => FormExport::PENDING,
+        ]);
+
+        FormAuditEvent::record((int) $this->team->id, (int) $this->form->id, 'copies.exported', ['format' => $format, 'export' => $export->id]);
+        BuildSubmissionsExportJob::dispatch($export->id);
+
+        session()->flash('status', 'Your export is being prepared. It appears below, with a download link, when it is ready.');
+        $this->dispatch('export-requested');
     }
 
     public function exportUserData(int $submissionId)

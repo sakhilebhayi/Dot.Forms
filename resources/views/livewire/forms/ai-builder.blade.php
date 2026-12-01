@@ -16,6 +16,9 @@
             <label class="cb-label" for="ab-describe-the-form-you-want">Describe the form you want</label>
             <textarea id="ab-describe-the-form-you-want" wire:model="prompt" rows="5" class="cb-textarea" placeholder="A leave application with employee details, leave type, dates, reason and a supporting document…"></textarea>
         </div>
+        @if ($awaiting)
+            <p class="cb-note" role="status" wire:poll.2s="checkGeneration">Setting the draft&hellip;</p>
+        @endif
         <button wire:click="generate" class="cb-btn cb-btn--primary">
             <span wire:loading.remove wire:target="generate">Generate Form Blueprint</span>
             <span wire:loading wire:target="generate">Setting the draft…</span>

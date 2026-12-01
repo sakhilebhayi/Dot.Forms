@@ -8,6 +8,10 @@
         <button wire:click="summarize" class="cb-btn cb-btn--primary">Summarize 100 Submissions</button>
     </div>
 
+    @if ($awaiting)
+        <p class="cb-note" role="status" wire:poll.2s="checkSummary">Reading the copies&hellip;</p>
+    @endif
+
     <div class="cb-tallies">
         <div class="cb-tally"><div class="cb-tally__lbl">Positive</div><div class="cb-tally__v" style="color:var(--cb-stamp-green)">{{ $analysis['sentiment']['positive'] ?? 0 }}</div></div>
         <div class="cb-tally"><div class="cb-tally__lbl">Neutral</div><div class="cb-tally__v">{{ $analysis['sentiment']['neutral'] ?? 0 }}</div></div>

@@ -17,6 +17,8 @@
         <p class="cb-note" role="status">{{ session('status') }}</p>
     @endif
 
+    <livewire:forms.export-status :team="$team" :form="$form" />
+
     <div style="display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:12px;margin:0 0 16px;">
         <div>
             <label class="cb-label" for="sub-search-submissions">Search submissions</label>

@@ -6,13 +6,14 @@ use App\Jobs\GenerateAiFormBlueprintJob;
 use App\Models\AiSuggestion;
 use App\Models\Form;
 use App\Models\Team;
+use App\Support\AiResults;
 use App\Support\FieldTypes;
-use Illuminate\Contracts\Bus\Dispatcher;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 use Livewire\Attributes\Layout;
+use Livewire\Attributes\Locked;
 use Livewire\Component;
 
 #[Layout('components.layouts.app')]
@@ -29,6 +30,10 @@ class AiBuilder extends Component
     public array $fields = [];
 
     public bool $generated = false;
+
+    /** Token of a queued draft this page is waiting for. */
+    #[Locked]
+    public ?string $awaiting = null;
 
     public function mount(Team $team): void
     {
@@ -53,9 +58,47 @@ class AiBuilder extends Component
         }
         RateLimiter::hit($limiterKey, 3600);
 
-        /** @var array<string, mixed> $result */
-        $result = app(Dispatcher::class)->dispatchSync(new GenerateAiFormBlueprintJob($this->prompt));
+        // EA-6 (P-06): with a provider key the call can take 20 s, so it runs on the `ai`
+        // queue and this page polls for it; without one the draft is instant and runs inline.
+        if (AiResults::shouldQueue()) {
+            $this->awaiting = AiResults::open((int) Auth::id());
+            GenerateAiFormBlueprintJob::dispatch($this->prompt, $this->awaiting);
 
+            return;
+        }
+
+        /** @var array<string, mixed> $result */
+        // (dispatchSync() returns the job's exit code, not its result, so call the handler.)
+        $result = app()->call([new GenerateAiFormBlueprintJob($this->prompt), 'handle']);
+
+        $this->applyBlueprint($result);
+    }
+
+    /** Polled while a queued draft is on its way. */
+    public function checkGeneration(): void
+    {
+        if ($this->awaiting === null) {
+            return;
+        }
+
+        $entry = AiResults::read($this->awaiting, (int) Auth::id());
+
+        if ($entry === null || $entry['status'] === AiResults::FAILED) {
+            $this->awaiting = null;
+            $this->addError('prompt', 'The draft could not be set. Please try again.');
+
+            return;
+        }
+
+        if ($entry['status'] === AiResults::DONE) {
+            $this->awaiting = null;
+            $this->applyBlueprint((array) $entry['result']);
+        }
+    }
+
+    /** @param  array<string, mixed>  $result */
+    protected function applyBlueprint(array $result): void
+    {
         $this->title = (string) ($result['title'] ?? 'Generated Form');
         $this->description = $result['description'] ?? null;
         $this->fields = collect($result['fields'] ?? [])->map(function ($field): array {
