@@ -37,15 +37,18 @@ class FormIntegrationSync
                 continue;
             }
 
-            if ($existing && $existing->url === $url && $existing->status === 'active') {
-                // Unchanged active URL -- no-op, does not re-trigger review.
+            if ($existing && $existing->url === $url) {
+                // An unchanged address keeps whatever was decided about it: an active one stays active, and a rejected one
+                // stays rejected until someone proposes a different address (a plain save must not quietly re-open it).
                 continue;
             }
 
             if ($existing) {
+                // A different address is a new proposal by whoever typed it.
                 $existing->update([
                     'url' => $url,
                     'status' => 'pending_approval',
+                    'proposed_by' => $proposedBy,
                     'rejected_reason' => null,
                     'reviewed_by' => null,
                     'reviewed_at' => null,
@@ -62,12 +65,26 @@ class FormIntegrationSync
         }
     }
 
-    public function approve(Form $form, string $type, ?int $reviewedBy): void
+    /**
+     * Two people, not one: whoever proposed an address cannot approve it, and an approval applies only to the address the
+     * approver was shown (the hash of it), so a swap between looking and clicking is refused.
+     *
+     * @throws IntegrationApprovalRefused
+     */
+    public function approve(Form $form, string $type, ?int $reviewedBy, ?string $seenUrlHash = null): void
     {
         $integration = $form->integrations()->where('type', $type)->first();
 
         if (! $integration || $integration->status !== 'pending_approval') {
             return;
+        }
+
+        if ($reviewedBy !== null && (int) $integration->proposed_by === $reviewedBy) {
+            throw new IntegrationApprovalRefused('A second person has to approve this address: the person who proposed it cannot approve it.');
+        }
+
+        if ($seenUrlHash !== null && ! hash_equals(hash('sha256', (string) $integration->url), $seenUrlHash)) {
+            throw new IntegrationApprovalRefused('The address changed after you opened it. Look at the new address and approve again.');
         }
 
         $integration->update(['status' => 'active', 'reviewed_by' => $reviewedBy, 'reviewed_at' => now()]);

@@ -15,11 +15,13 @@ use App\Services\FormFieldVisibilityEvaluator;
 use App\Services\FormIntegrationSync;
 use App\Services\FormTemplateService;
 use App\Services\FormVersionService;
+use App\Services\IntegrationApprovalRefused;
 use App\Services\PublicFormCache;
 use App\Support\FieldTypes;
 use App\Support\FieldWriter;
 use App\Support\FormBuilderText;
 use App\Support\VideoEmbed;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -88,6 +90,12 @@ class Builder extends Component
     #[Locked]
     public bool $coverRemoved = false;
 
+    /**
+     * The form's builder_revision when this tab loaded it (EA-9, N-F1). A save is refused if someone else has saved since.
+     */
+    #[Locked]
+    public int $loadedRevision = 0;
+
     public function mount(Team $team, Form $form): void
     {
         Gate::authorize('view', $team);
@@ -104,6 +112,7 @@ class Builder extends Component
         $this->form = $form;
         $this->hydrateState();
         $this->savedFingerprint = $this->fingerprint();
+        $this->loadedRevision = (int) $form->builder_revision;
     }
 
     /**
@@ -327,7 +336,9 @@ class Builder extends Component
      */
     public function saveDraft(): void
     {
-        $this->persist();
+        if (! $this->persist()) {
+            return;
+        }
 
         if ($this->form->is_published) {
             session()->flash('status', 'Saved. The form stays in use.');
@@ -358,7 +369,22 @@ class Builder extends Component
 
     public function publish(): void
     {
-        $this->persist();
+        if ($this->fields === []) {
+            session()->flash('conflict', 'Add at least one field before you publish: an empty form would give respondents nothing to answer.');
+
+            return;
+        }
+
+        $close = $this->settings['close_at'] ?? null;
+        if ($close !== null && $close !== '' && Carbon::parse($close)->isPast()) {
+            session()->flash('conflict', 'The closing date has already passed, so the form would be closed the moment it opens. Change or clear the closing date first.');
+
+            return;
+        }
+
+        if (! $this->persist()) {
+            return;
+        }
 
         $this->form->update([
             'is_published' => true,
@@ -512,8 +538,11 @@ class Builder extends Component
 
             $fieldWriter->removeUnwritten();
 
+            // A revert is a save: a stale tab must not overwrite it (EA-9, N-F1).
+            Form::withoutTeamScope()->whereKey($this->form->getKey())->toBase()->increment('builder_revision');
             $this->form->refresh();
         }));
+        $this->loadedRevision = (int) $this->form->builder_revision;
 
         $this->hydrateState();
         $this->savedFingerprint = $this->fingerprint();
@@ -560,7 +589,10 @@ class Builder extends Component
             ->suggestConditionalLogic($current, $previous);
     }
 
-    protected function persist(bool $flashOnError = true): void
+    /**
+     * @return bool false when the save was refused because another editor saved first (EA-9, N-F1)
+     */
+    protected function persist(bool $flashOnError = true): bool
     {
         $user = Auth::user();
 
@@ -628,6 +660,19 @@ class Builder extends Component
             'fields.*.visibility.rules.*.operator' => ['nullable', 'in:'.implode(',', FormFieldVisibilityEvaluator::OPERATORS)],
             'fields.*.visibility.rules.*.value' => ['nullable', 'string', 'max:255'],
         ]);
+
+        // EA-9 (N-F1): claim the next revision. If another editor has saved since this tab loaded, this tab's copy of the
+        // fields is stale: writing it would delete what they added. Refuse, say so, and keep this tab's work on screen.
+        $claimed = Form::withoutTeamScope()->whereKey($this->form->getKey())->where('builder_revision', $this->loadedRevision)
+            ->toBase()->update(['builder_revision' => $this->loadedRevision + 1]);
+
+        if ($claimed === 0) {
+            session()->flash('conflict', 'Someone else saved this form after you opened it, so nothing was saved here. Copy anything you need, then reload to see their changes.');
+
+            return false;
+        }
+
+        $this->loadedRevision++;
 
         $formData = [
             'title' => $validated['title'],
@@ -836,6 +881,8 @@ class Builder extends Component
         if ($flashOnError) {
             session()->flash('status', 'Changes saved.');
         }
+
+        return true;
     }
 
     /**
@@ -1010,11 +1057,15 @@ class Builder extends Component
         return $counts;
     }
 
-    public function approveIntegration(string $type): void
+    public function approveIntegration(string $type, ?string $seenUrlHash = null): void
     {
         abort_unless($this->form->isApprover(Auth::user()), 403);
 
-        app(FormIntegrationSync::class)->approve($this->form, $type, auth()->id());
+        try {
+            app(FormIntegrationSync::class)->approve($this->form, $type, auth()->id(), $seenUrlHash);
+        } catch (IntegrationApprovalRefused $e) {
+            throw ValidationException::withMessages(['integrationApproval' => $e->getMessage()]);
+        }
     }
 
     public function rejectIntegration(string $type, string $reason): void

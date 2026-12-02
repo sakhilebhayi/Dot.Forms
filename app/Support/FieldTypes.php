@@ -201,7 +201,8 @@ class FieldTypes
                 'answers.'.$id => $required ? ['accepted'] : ['boolean'],
             ],
             'checkbox' => [
-                'answers.'.$id => array_merge($base, ['boolean']),
+                // A required checkbox must be ticked: `required` alone lets an unticked (false) box through.
+                'answers.'.$id => $required ? ['accepted'] : ['boolean'],
             ],
             'signature' => [
                 // A drawn signature arrives as a PNG data URL; ~200 KB of base64 is a

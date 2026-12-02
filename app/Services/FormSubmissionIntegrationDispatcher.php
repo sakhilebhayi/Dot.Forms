@@ -137,7 +137,9 @@ class FormSubmissionIntegrationDispatcher
         $resolved = [];
 
         foreach ($form->fields as $field) {
-            $resolved[$field->label] = $submission->data[$field->id] ?? null;
+            // Two fields can share a label: the second gets its position as a suffix instead of overwriting the first.
+            $key = array_key_exists($field->label, $resolved) ? $field->label.' ('.$field->order.')' : $field->label;
+            $resolved[$key] = $submission->data[$field->id] ?? null;
         }
 
         return $resolved;

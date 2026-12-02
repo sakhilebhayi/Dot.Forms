@@ -84,6 +84,9 @@ class FormTemplateService
                         'choices' => array_values(array_map('strval', (array) ($field['choices'] ?? []))),
                         'default_value' => $type === 'hidden' ? ($field['default_value'] ?? null) : null,
                         'helper_text' => $field['helper'] ?? null,
+                        // Everything else a field carries (matrix rows, a formula, a text block's body, video and image
+                        // settings...) travels in `extra` and is restored as it was.
+                        ...(is_array($field['extra'] ?? null) ? $field['extra'] : []),
                         'conditional_logic' => null,
                         'field_key' => $keyMap[(string) ($field['key'] ?? '')] ?? (string) Str::uuid(),
                         'visibility_rule' => $visibility['rules'][0] ?? null,
@@ -105,7 +108,11 @@ class FormTemplateService
             'name' => $form->title,
             'description' => (string) ($form->description ?? ''),
             'settings' => collect($form->settings ?? [])
-                ->except(['crm_webhook_url', 'webhook_url', 'slack_webhook_url', 'zapier_webhook_url', 'make_webhook_url', 'cover_path', 'access_password_hash'])
+                ->except([
+                    'crm_webhook_url', 'webhook_url', 'slack_webhook_url', 'zapier_webhook_url', 'make_webhook_url', 'cover_path', 'access_password_hash',
+                    // Per-form state that must not travel: a past close date, a response limit and a quiz key keyed to the source form's field ids.
+                    'open_at', 'close_at', 'limit_responses', 'quiz_answer_key',
+                ])
                 ->all(),
             'fields' => $form->fields()->orderBy('order')->get()->map(function (FormField $field): array {
                 $visibility = $field->options['visibility'] ?? null;
@@ -120,6 +127,9 @@ class FormTemplateService
                     'helper' => $field->options['helper_text'] ?? null,
                     'required' => in_array('required', $field->validation_rules ?? [], true),
                     'visibility' => is_array($visibility) && ! empty($visibility['rules']) ? $visibility : null,
+                    'extra' => collect($field->options ?? [])
+                        ->except(['choices', 'default_value', 'helper_text', 'conditional_logic', 'field_key', 'visibility_rule', 'visibility'])
+                        ->all(),
                 ], fn ($value) => $value !== null && $value !== '' && $value !== []);
             })->all(),
         ];

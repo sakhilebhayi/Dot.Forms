@@ -106,7 +106,7 @@ class PublicView extends Component
         $this->clientToken = (string) Str::uuid();
 
         if (! $preview) {
-            $this->form->increment('views_count');
+            Form::withoutTeamScope()->whereKey($this->form->getKey())->toBase()->increment('views_count');
         }
 
         foreach ($this->form->fields as $field) {
@@ -128,7 +128,8 @@ class PublicView extends Component
             return true;
         }
 
-        return (bool) session()->get('dotforms-unlocked-'.$this->form->id, false);
+        // The unlock is tied to the password it was earned with: changing or removing the password locks every session again.
+        return hash_equals(hash('sha256', $hash), (string) session()->get('dotforms-unlocked-'.$this->form->id, ''));
     }
 
     /**
@@ -177,7 +178,7 @@ class PublicView extends Component
         $hash = $this->accessPasswordHash();
 
         if ($hash !== '' && Hash::check($this->accessPassword, $hash)) {
-            session()->put('dotforms-unlocked-'.$this->form->id, true);
+            session()->put('dotforms-unlocked-'.$this->form->id, hash('sha256', $this->accessPasswordHash()));
             $this->reset('accessPassword');
 
             return;
@@ -204,7 +205,7 @@ class PublicView extends Component
         }
 
         session()->put($sessionKey, true);
-        $this->form->increment('starts_count');
+        Form::withoutTeamScope()->whereKey($this->form->getKey())->toBase()->increment('starts_count');
     }
 
     /**

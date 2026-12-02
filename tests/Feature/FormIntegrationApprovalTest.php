@@ -43,7 +43,8 @@ class FormIntegrationApprovalTest extends TestCase
     {
         $owner = User::factory()->withPersonalTeam()->create();
         $form = $this->makeForm($owner);
-        $integration = $this->pendingIntegration($form, $owner);
+        $proposer = User::factory()->create();
+        $integration = $this->pendingIntegration($form, $proposer);
 
         Livewire::actingAs($owner)
             ->test(Builder::class, ['team' => $owner->currentTeam, 'form' => $form])
@@ -128,5 +129,54 @@ class FormIntegrationApprovalTest extends TestCase
 
         $integration = FormIntegration::where('form_id', $form->id)->where('type', 'webhook')->first();
         $this->assertSame('pending_approval', $integration->status);
+    }
+
+    public function test_the_person_who_proposed_an_address_cannot_approve_it(): void
+    {
+        $owner = User::factory()->withPersonalTeam()->create();
+        $form = $this->makeForm($owner);
+        $integration = $this->pendingIntegration($form, $owner);
+
+        Livewire::actingAs($owner)
+            ->test(Builder::class, ['team' => $owner->currentTeam, 'form' => $form])
+            ->call('approveIntegration', 'webhook')
+            ->assertHasErrors('integrationApproval');
+
+        $this->assertSame('pending_approval', $integration->fresh()->status);
+    }
+
+    public function test_an_approval_applies_only_to_the_address_the_approver_saw(): void
+    {
+        $owner = User::factory()->withPersonalTeam()->create();
+        $form = $this->makeForm($owner);
+        $proposer = User::factory()->create();
+        $integration = $this->pendingIntegration($form, $proposer);
+        $seen = hash('sha256', 'https://example.com/hook');
+
+        $integration->update(['url' => 'https://attacker.example/steal']);
+
+        Livewire::actingAs($owner)
+            ->test(Builder::class, ['team' => $owner->currentTeam, 'form' => $form])
+            ->call('approveIntegration', 'webhook', $seen)
+            ->assertHasErrors('integrationApproval');
+
+        $this->assertSame('pending_approval', $integration->fresh()->status);
+    }
+
+    public function test_a_plain_save_does_not_re_open_a_rejected_address(): void
+    {
+        $owner = User::factory()->withPersonalTeam()->create();
+        $form = $this->makeForm($owner);
+        $integration = $this->pendingIntegration($form, $owner);
+        $integration->update(['status' => 'rejected', 'rejected_reason' => 'No.']);
+
+        Livewire::actingAs($owner)
+            ->test(Builder::class, ['team' => $owner->currentTeam, 'form' => $form])
+            ->set('settings.webhook_url', 'https://example.com/hook')
+            ->call('saveDraft');
+
+        $fresh = $integration->fresh();
+        $this->assertSame('rejected', $fresh->status);
+        $this->assertSame('No.', $fresh->rejected_reason);
     }
 }

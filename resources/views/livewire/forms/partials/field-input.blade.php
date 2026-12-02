@@ -213,11 +213,11 @@
 @endif
 
 @error('answers.' . $field->id)
-    <p class="cb-error" role="alert">{{ $message }}</p>
+    <p id="error-field-{{ $field->id }}" data-for="field-{{ $field->id }}" class="cb-error" role="alert">{{ $message }}</p>
 @enderror
 @error('answers.' . $field->id . '.*')
-    <p class="cb-error" role="alert">{{ $message }}</p>
+    <p id="error-field-{{ $field->id }}-item" data-for="field-{{ $field->id }}" class="cb-error" role="alert">{{ $message }}</p>
 @enderror
 @error('uploads.' . $field->id)
-    <p class="cb-error" role="alert">{{ $message }}</p>
+    <p id="error-field-{{ $field->id }}-upload" data-for="field-{{ $field->id }}" class="cb-error" role="alert">{{ $message }}</p>
 @enderror
