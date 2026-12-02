@@ -13,7 +13,7 @@ class AiSuggestion extends Model
     /**
      * The attributes that are mass assignable.
      *
-     * @var array<int, string>
+     * @var list<string>
      */
     protected $fillable = [
         'form_id',
@@ -38,6 +38,8 @@ class AiSuggestion extends Model
 
     /**
      * Get the form that this suggestion belongs to.
+     *
+     * @return BelongsTo<Form, $this>
      */
     public function form(): BelongsTo
     {
@@ -46,6 +48,8 @@ class AiSuggestion extends Model
 
     /**
      * Get the field that this suggestion targets.
+     *
+     * @return BelongsTo<FormField, $this>
      */
     public function field(): BelongsTo
     {

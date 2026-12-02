@@ -35,7 +35,7 @@ class FormSubmission extends Model
     /**
      * The attributes that are mass assignable.
      *
-     * @var array<int, string>
+     * @var list<string>
      */
     /** The desk's working states (R-30 Phase 4). */
     public const STATUSES = ['new', 'in_review', 'actioned', 'closed'];
@@ -129,6 +129,8 @@ class FormSubmission extends Model
 
     /**
      * Get the user who submitted this response.
+     *
+     * @return BelongsTo<User, $this>
      */
     public function user(): BelongsTo
     {

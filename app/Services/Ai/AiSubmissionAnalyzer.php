@@ -72,7 +72,7 @@ class AiSubmissionAnalyzer
 
             arsort($counts);
             $topOption = array_key_first($counts);
-            $topCount = $counts[$topOption] ?? 0;
+            $topCount = $counts[$topOption];
             $pct = (int) round(($topCount / max($submissions->count(), 1)) * 100);
 
             return 'Top response for "'.$field->label.'" is "'.$topOption.'" at '.$pct.'%.';

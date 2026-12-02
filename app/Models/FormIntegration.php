@@ -35,16 +35,25 @@ class FormIntegration extends Model
         });
     }
 
+    /**
+     * @return BelongsTo<Form, $this>
+     */
     public function form(): BelongsTo
     {
         return $this->belongsTo(Form::class);
     }
 
+    /**
+     * @return BelongsTo<User, $this>
+     */
     public function proposer(): BelongsTo
     {
         return $this->belongsTo(User::class, 'proposed_by');
     }
 
+    /**
+     * @return BelongsTo<User, $this>
+     */
     public function reviewer(): BelongsTo
     {
         return $this->belongsTo(User::class, 'reviewed_by');

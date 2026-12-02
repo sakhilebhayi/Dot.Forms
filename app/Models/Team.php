@@ -5,6 +5,7 @@ namespace App\Models;
 use Database\Factories\TeamFactory;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Laravel\Jetstream\Events\TeamCreated;
 use Laravel\Jetstream\Events\TeamDeleted;
@@ -26,7 +27,7 @@ class Team extends JetstreamTeam
     /**
      * The attributes that are mass assignable.
      *
-     * @var array<int, string>
+     * @var list<string>
      */
     protected $fillable = [
         'name',
@@ -58,6 +59,8 @@ class Team extends JetstreamTeam
 
     /**
      * Get forms owned by this team.
+     *
+     * @return HasMany<Form, $this>
      */
     public function forms(): HasMany
     {
@@ -88,5 +91,23 @@ class Team extends JetstreamTeam
     public function ownerRoleName(): string
     {
         return (string) config('dotforms.teams.owner_role', 'owner');
+    }
+
+    /**
+     * Typed copies of the Jetstream relations (same keys and models).
+     *
+     * @return BelongsTo<User, $this>
+     */
+    public function owner(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'user_id');
+    }
+
+    /**
+     * @return HasMany<TeamInvitation, $this>
+     */
+    public function teamInvitations(): HasMany
+    {
+        return $this->hasMany(TeamInvitation::class);
     }
 }

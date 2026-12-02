@@ -56,6 +56,8 @@ trait HasTeamScope
      * (forms.slug is unique across all teams, not per team) and the public,
      * unauthenticated-respondent form view (which must resolve a form by
      * slug regardless of the viewer's own current team, if any).
+     *
+     * @return Builder<static>
      */
     public static function withoutTeamScope(): Builder
     {

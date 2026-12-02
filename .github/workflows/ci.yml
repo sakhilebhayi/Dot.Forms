@@ -12,9 +12,8 @@ name: CI
 #            and, since EA-5 (S-08), composer audit and npm audit: both were clean
 #            when promoted, so a new advisory now stops the release until it is
 #            patched (Dependabot opens the update weekly) or consciously ignored.
-#   informs: PHPStan, its own job so a red one is visible by name. It is
-#            continue-on-error: level 5 still reports Eloquent property types
-#            on Livewire components.
+#            and, since EA-8 (Q-01), PHPStan at level 5 with no baseline: it reports nothing today, so any new
+#            finding stops the release.
 on:
   push:
     branches: [main]
@@ -139,12 +138,9 @@ jobs:
         run: scripts/a11y/ci.sh
 
   static-php:
-    name: PHPStan (informational)
+    name: PHPStan (level 5, no baseline)
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    # Level 5 (phpstan.neon.dist) reports findings today, mostly Eloquent
-    # property types on Livewire components, so this cannot gate yet.
-    continue-on-error: true
     steps:
       - uses: actions/checkout@v4
 
@@ -202,13 +198,13 @@ jobs:
     if: always()
     timeout-minutes: 5
     steps:
-      - name: Require tests, assets, the accessibility sweep and both audits to have passed
+      - name: Require tests, assets, the accessibility sweep, PHPStan and both audits to have passed
         run: |
           echo "tests:          ${{ needs.tests.result }}"
           echo "assets:         ${{ needs.assets.result }}"
           echo "a11y:           ${{ needs.a11y.result }}"
-          echo "phpstan:        ${{ needs.static-php.result }} (informational)"
+          echo "phpstan:        ${{ needs.static-php.result }}"
           echo "composer audit: ${{ needs.composer-audit.result }}"
           echo "npm audit:      ${{ needs.npm-audit.result }}"
           [ "${{ needs.tests.result }}" = "success" ] && [ "${{ needs.assets.result }}" = "success" ] && [ "${{ needs.a11y.result }}" = "success" ] \
-            && [ "${{ needs.composer-audit.result }}" = "success" ] && [ "${{ needs.npm-audit.result }}" = "success" ]
+            && [ "${{ needs.static-php.result }}" = "success" ] && [ "${{ needs.composer-audit.result }}" = "success" ] && [ "${{ needs.npm-audit.result }}" = "success" ]

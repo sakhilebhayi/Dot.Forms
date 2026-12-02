@@ -3,6 +3,7 @@
 namespace App\Livewire\Forms;
 
 use App\Models\Form;
+use App\Models\Team;
 use App\Support\FormFinder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\View\View;
@@ -15,6 +16,9 @@ use Livewire\Component;
  * It keeps the book's own search: Enter with nothing highlighted goes to the book filtered by the words (GET ?q=, the
  * book's #[Url(as: 'q')]). Typing also lists the forms of the viewer's own company that match, through App\Support\FormFinder.
  * A person with no company gets the same pill and a plain line saying what to do, not a missing control.
+ *
+ * @property-read Team|null $team the computed property of the same name
+ * @property-read Collection<int, Form> $forms the computed property of the same name
  */
 class HeaderSearch extends Component
 {

@@ -74,7 +74,7 @@ class Form extends Model
     /**
      * The attributes that are mass assignable.
      *
-     * @var array<int, string>
+     * @var list<string>
      */
     protected $fillable = [
         'team_id',
@@ -112,6 +112,8 @@ class Form extends Model
 
     /**
      * Get the team that owns the form.
+     *
+     * @return BelongsTo<Team, $this>
      */
     public function team(): BelongsTo
     {
@@ -120,6 +122,8 @@ class Form extends Model
 
     /**
      * Get the user that created the form.
+     *
+     * @return BelongsTo<User, $this>
      */
     public function user(): BelongsTo
     {
@@ -148,12 +152,17 @@ class Form extends Model
 
     /**
      * Get all AI suggestions linked to the form.
+     *
+     * @return HasMany<AiSuggestion, $this>
      */
     public function aiSuggestions(): HasMany
     {
         return $this->hasMany(AiSuggestion::class);
     }
 
+    /**
+     * @return HasMany<FormUserRole, $this>
+     */
     public function userRoles(): HasMany
     {
         return $this->hasMany(FormUserRole::class);

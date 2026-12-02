@@ -91,7 +91,7 @@ return redirect()->route('dashboard');   // this app's own home route
 
 Sanctum `PersonalAccessToken` lookup, `ecosystem:read` ability check, expiry check, one-time-use delete via `$accessToken->delete()`, `Auth::login()`, redirect to `route('dashboard')` — all present, all correct, no changes needed.
 
-`config/database.php` was already correct (`env('DB_DATABASE', ...)` pattern matching every other platform's config file, byte-for-byte identical structure to the sibling platforms'). The gap was in `.env.example`: `DB_DATABASE` was commented out (`# DB_DATABASE=laravel`), so a fresh checkout would default to a `laravel` database instead of the shared `infodot` one every other platform uses. `DB_USERNAME=infodot` was already set, which made the mismatch easy to miss. Fixed in this pass: `.env.example` now has `DB_DATABASE=infodot` uncommented.
+`config/database.php` was already correct (`env('DB_DATABASE', ...)` pattern matching every other platform's config file, byte-for-byte identical structure to the sibling platforms'). The gap was in `.env.example`: `DB_DATABASE` was commented out (`# DB_DATABASE=laravel`), so a fresh checkout would default to a `laravel` database instead of the shared `infodot` one every other platform uses. `DB_USERNAME=infodot` was already set, which made the mismatch easy to miss. Fixed in this pass: `.env.example` now has `DB_DATABASE=infodot` uncommented. **Superseded (EA-8):** production runs one SQLite file and `.env.example` now says so (`DB_CONNECTION=sqlite`, `DB_DATABASE` left to the default `database/database.sqlite`); the shared `infodot` database no longer applies.
 
 ## 6. Security & Tech-Debt Scan
 
