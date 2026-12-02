@@ -328,6 +328,7 @@
     // EA-9 (N-U1, N-A2, N-A3): after a failed submit every page opens (an error must never hide on another page), each
     // field in error says so to assistive technology (aria-invalid, aria-describedby) and focus moves to the first one.
     // Registered once per page load; the guard stops a second copy when Livewire re-initialises this block.
+    (() => {
     if (! window.__cbErrorHook) {
         window.__cbErrorHook = true;
         Livewire.hook('morphed', () => {
@@ -346,6 +347,7 @@
             });
         });
     }
+    })();
 
     (() => {
         const draftKey = 'dotforms-draft-' + @js($form->slug);
