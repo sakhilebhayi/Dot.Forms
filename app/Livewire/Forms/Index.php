@@ -54,7 +54,11 @@ class Index extends Component
 
         Gate::authorize('canEditForm', $this->team);
 
-        $copy = $form->replicate(['slug', 'is_published', 'published_at', 'archived_at']);
+        // A duplicate starts clean: none of the original's traffic, version history or password.
+        $copy = $form->replicate(['slug', 'is_published', 'published_at', 'archived_at', 'views_count', 'starts_count', 'current_version', 'builder_revision']);
+        $copy->views_count = 0;
+        $copy->starts_count = 0;
+        $copy->current_version = 1;
         $copy->title = $form->title.' Copy';
         $copy->slug = $this->uniqueSlug($copy->title);
         $copy->is_published = false;

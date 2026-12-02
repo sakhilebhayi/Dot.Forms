@@ -126,7 +126,7 @@
      conversational_mode and conditional logic are both used together, a mid-fill
      visibility change won't retarget Alpine's step bounds until the page reloads.
      `showAll` opens every page after a failed submit so no error can hide. --}}
-<div class="cb-doc cb-doc--{{ $preset }}" style="{{ $docStyle }}" x-data="{ submitted: @entangle('submitted'), step: 0, conversational: {{ $isConversational ? 'true' : 'false' }}, total: {{ $renderFields->count() }}, page: 0, pages: {{ $pageCount }}, showAll: {{ $errors->any() ? 'true' : 'false' }}, opened: {{ $openedInit }} }">
+<div class="cb-doc cb-doc--{{ $preset }}" style="{{ $docStyle }}" x-data="{ submitted: @entangle('submitted'), step: 0, conversational: {{ $isConversational ? 'true' : 'false' }}, total: {{ $renderFields->count() }}, page: 0, pages: {{ $pageCount }}, showAll: {{ $errors->any() ? 'true' : 'false' }}, opened: {{ $openedInit }} }" @cb-errors.window="showAll = true">
     @if ($isLanding && ! $submitted)
         <div class="cb-cover" x-show="!opened" @if ($openedInit === 'true') x-cloak @endif>
             @if ($coverUrl)
@@ -325,6 +325,30 @@
     // (a drawn signature), and is torn up once the copy is lodged. Storage can be
     // absent or full, so every touch is wrapped. The IIFE matters: Livewire hands
     // this body to Alpine's expression evaluator, where a bare `const` cannot parse.
+    // EA-9 (N-U1, N-A2, N-A3): after a failed submit every page opens (an error must never hide on another page), each
+    // field in error says so to assistive technology (aria-invalid, aria-describedby) and focus moves to the first one.
+    // Registered once per page load; the guard stops a second copy when Livewire re-initialises this block.
+    (() => {
+    if (! window.__cbErrorHook) {
+        window.__cbErrorHook = true;
+        Livewire.hook('morphed', () => {
+            document.querySelectorAll('[aria-invalid]').forEach((el) => { el.removeAttribute('aria-invalid'); el.removeAttribute('aria-describedby'); });
+            const errors = document.querySelectorAll('.cb-error[role=alert]');
+            errors.forEach((p) => {
+                const input = p.dataset.for ? document.getElementById(p.dataset.for) : null;
+                if (input) { input.setAttribute('aria-invalid', 'true'); input.setAttribute('aria-describedby', p.id); }
+            });
+            if (errors.length === 0) { return; }
+            window.dispatchEvent(new CustomEvent('cb-errors'));
+            requestAnimationFrame(() => {
+                const target = document.querySelector('[aria-invalid=true]') || errors[0];
+                if (target && ! target.matches('input,select,textarea,button')) { target.setAttribute('tabindex', '-1'); }
+                target?.focus?.();
+            });
+        });
+    }
+    })();
+
     (() => {
         const draftKey = 'dotforms-draft-' + @js($form->slug);
 

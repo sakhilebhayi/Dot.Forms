@@ -122,17 +122,17 @@ await page.goto(BASE + '/teams/1/forms/1/builder', { waitUntil: 'networkidle' })
         await skip.focus(); await page.keyboard.press('Enter');
         if (!(await settle(() => document.activeElement?.id === 'fb-form-title'))) kbFail('the skip link does not move focus to the form title');
     }
-    const el = page.locator('.cb-el[role=button]').nth(1);
+    const el = page.locator('.cb-el').nth(1);
     await el.focus(); await page.keyboard.press('Enter');
-    if (!(await settle(() => document.querySelector('.cb-el[aria-pressed=true]')))) kbFail('Enter on a canvas element does not select it (aria-pressed)');
+    if (!(await settle(() => document.querySelector('.cb-el--sel[role=group]')))) kbFail('Enter on a canvas element does not select it (selected element is a labelled group around its toolbar)');
     if (!(await settle(() => /^Editing .*settings are in the panel/.test([...document.querySelectorAll('.cb-sr[role=status]')].map((e) => e.textContent.trim()).join(' '))))) kbFail('selecting an element is not announced in the status region, got: ' + await status());
     if (!(await settle(() => document.activeElement?.classList.contains('cb-el')))) kbFail('after Enter on an element, focus left the element');
-    const before = await page.locator('.cb-el[role=button]').count();
+    const before = await page.locator('.cb-el').count();
     await page.locator('.cb-tray button', { hasText: 'Short text' }).first().focus(); await page.keyboard.press('Enter');
-    if (!(await settle((n) => document.querySelectorAll('.cb-el[role=button]').length === n + 1, before))) kbFail('adding a field from the tray with Enter did not add it');
+    if (!(await settle((n) => document.querySelectorAll('.cb-el').length === n + 1, before))) kbFail('adding a field from the tray with Enter did not add it');
     if (!(await settle(() => /added at the end of the sheet/.test([...document.querySelectorAll('.cb-sr[role=status]')].map((e) => e.textContent.trim()).join(' '))))) kbFail('adding a field from the tray is not announced');
     await page.keyboard.press('Escape');
-    if (!(await settle(() => !document.querySelector('.cb-el[aria-pressed=true]')))) kbFail('Escape does not leave the selected element');
+    if (!(await settle(() => !document.querySelector('.cb-el--sel')))) kbFail('Escape does not leave the selected element');
 }
 
 // 3. The public form's complex fields: ranking moves by keyboard and is heard, focus follows; a signature can be typed; the matrix takes arrow keys.

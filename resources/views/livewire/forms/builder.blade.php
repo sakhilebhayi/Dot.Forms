@@ -35,6 +35,10 @@
         @endif
     </div>
 
+    @if (session('conflict'))
+        <p class="cb-note" role="alert" style="border-color:var(--cb-stamp-red)">{{ session('conflict') }} <button type="button" onclick="window.location.reload()" class="cb-btn cb-btn--sm" style="margin-left:10px;">Reload</button></p>
+    @endif
+
     @if (session('status'))
         <p class="cb-note" role="status">{{ session('status') }}</p>
     @endif
@@ -133,7 +137,7 @@
                                     dragging = null;
                                 "
                                 wire:click="selectField({{ $index }})"
-                                role="button" tabindex="0" aria-pressed="{{ $editingFieldIndex === $index ? 'true' : 'false' }}" @keydown.enter.self.prevent="$wire.selectField({{ $index }}); say(@js('Editing '.($field['label'] ?: \App\Support\FieldTypes::label($field['type'])).'. Its settings are in the panel after the sheet.'))" @keydown.space.self.prevent="$wire.selectField({{ $index }}); say(@js('Editing '.($field['label'] ?: \App\Support\FieldTypes::label($field['type'])).'. Its settings are in the panel after the sheet.'))"
+                                @if ($editingFieldIndex === $index) role="group" @else role="button" aria-pressed="false" @endif tabindex="0" @keydown.enter.self.prevent="$wire.selectField({{ $index }}); say(@js('Editing '.($field['label'] ?: \App\Support\FieldTypes::label($field['type'])).'. Its settings are in the panel after the sheet.'))" @keydown.space.self.prevent="$wire.selectField({{ $index }}); say(@js('Editing '.($field['label'] ?: \App\Support\FieldTypes::label($field['type'])).'. Its settings are in the panel after the sheet.'))"
                                 aria-label="Edit: {{ $field['label'] ?: \App\Support\FieldTypes::label($field['type']) }}"
                             >
                                 @if ($editingFieldIndex === $index)
@@ -602,8 +606,11 @@
                                         <span class="cb-stamp cb-stamp--ok" style="font-size:10px;">ACTIVE</span>
                                     @elseif ($integration->status === 'rejected')
                                         <span class="cb-stamp" style="font-size:10px;">REJECTED</span> <span class="cb-hint">{{ $integration->rejected_reason }}</span>
+                                    @elseif ($isApprover && (int) $integration->proposed_by === (int) auth()->id())
+                                        <span class="cb-stamp cb-stamp--muted" style="font-size:10px;">AWAITING</span> <span class="cb-hint">waiting for a second person to approve it</span>
                                     @elseif ($isApprover)
                                         <span class="cb-stamp cb-stamp--muted" style="font-size:10px;">AWAITING</span>
+                                        @error('integrationApproval')<p role="alert" class="cb-hint" style="color:var(--cb-stamp-red)">{{ $message }}</p>@enderror
                                         @if ($rejectingIntegrationType === 'crm')
                                             <div style="display:flex;gap:6px;margin-top:6px;">
                                                 <input aria-label="Reason for rejecting" type="text" wire:model="integrationRejectReason" placeholder="Reason for rejecting" class="cb-input" style="height:30px;font-size:12px;" />
@@ -612,7 +619,7 @@
                                             </div>
                                         @else
                                             <div style="display:flex;gap:6px;margin-top:6px;">
-                                                <button type="button" wire:click="approveIntegration('crm')" class="cb-btn cb-btn--sm">Approve</button>
+                                                <button type="button" wire:click="approveIntegration('crm', '{{ hash('sha256', (string) $integration->url) }}')" class="cb-btn cb-btn--sm">Approve</button>
                                                 <button type="button" wire:click="promptRejectIntegration('crm')" class="cb-btn cb-btn--quiet cb-btn--sm" style="color:var(--cb-stamp-red)">Reject</button>
                                             </div>
                                         @endif
@@ -654,8 +661,11 @@
                                         @endif
                                     @elseif ($integration->status === 'rejected')
                                         <span class="cb-stamp" style="font-size:10px;">REJECTED</span> <span class="cb-hint">{{ $integration->rejected_reason }}</span>
+                                    @elseif ($isApprover && (int) $integration->proposed_by === (int) auth()->id())
+                                        <span class="cb-stamp cb-stamp--muted" style="font-size:10px;">AWAITING</span> <span class="cb-hint">waiting for a second person to approve it</span>
                                     @elseif ($isApprover)
                                         <span class="cb-stamp cb-stamp--muted" style="font-size:10px;">AWAITING</span>
+                                        @error('integrationApproval')<p role="alert" class="cb-hint" style="color:var(--cb-stamp-red)">{{ $message }}</p>@enderror
                                         @if ($rejectingIntegrationType === $type)
                                             <div style="display:flex;gap:6px;margin-top:6px;">
                                                 <input aria-label="Reason for rejecting" type="text" wire:model="integrationRejectReason" placeholder="Reason for rejecting" class="cb-input" style="height:30px;font-size:12px;" />
@@ -664,7 +674,7 @@
                                             </div>
                                         @else
                                             <div style="display:flex;gap:6px;margin-top:6px;">
-                                                <button type="button" wire:click="approveIntegration('{{ $type }}')" class="cb-btn cb-btn--sm">Approve</button>
+                                                <button type="button" wire:click="approveIntegration('{{ $type }}', '{{ hash('sha256', (string) $integration->url) }}')" class="cb-btn cb-btn--sm">Approve</button>
                                                 <button type="button" wire:click="promptRejectIntegration('{{ $type }}')" class="cb-btn cb-btn--quiet cb-btn--sm" style="color:var(--cb-stamp-red)">Reject</button>
                                             </div>
                                         @endif
