@@ -1,3 +1,5 @@
+> **Historical.** This is the original build plan from April 2026 and is no longer maintained. For what exists now see `wiki.md`, `README.md` and `docs/deployment-cpanel.md`.
+
 ### Phase 1: Foundation & Setup
 
 **1. Project Initialization**

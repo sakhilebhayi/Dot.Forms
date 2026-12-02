@@ -63,7 +63,7 @@ class DashboardController extends Controller
         }
 
         $showStage = $selected !== null && ($canEdit || $canViewCopies);
-        $copies = $canViewCopies && $team ? $this->copyFigures($team->forms()->select('id'), $user->id, $showStage ? $selected : null) : null;
+        $copies = $canViewCopies ? $this->copyFigures($team->forms()->select('id'), $user->id, $showStage ? $selected : null) : null;
 
         return view('dashboard', [
             'team' => $team,

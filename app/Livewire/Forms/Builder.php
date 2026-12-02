@@ -5,7 +5,6 @@ namespace App\Livewire\Forms;
 use App\Events\FormBuilderUpdated;
 use App\Models\Form;
 use App\Models\FormDelivery;
-use App\Models\FormIntegration;
 use App\Models\FormTemplate;
 use App\Models\FormUserRole;
 use App\Models\FormVersion;
@@ -13,15 +12,14 @@ use App\Models\Team;
 use App\Rules\SafeWebhookUrl;
 use App\Services\Ai\AiFieldSuggestionEngine;
 use App\Services\FormFieldVisibilityEvaluator;
+use App\Services\FormIntegrationSync;
 use App\Services\FormTemplateService;
+use App\Services\FormVersionService;
 use App\Services\PublicFormCache;
 use App\Support\FieldTypes;
 use App\Support\FieldWriter;
+use App\Support\FormBuilderText;
 use App\Support\VideoEmbed;
-use BaconQrCode\Renderer\Image\SvgImageBackEnd;
-use BaconQrCode\Renderer\ImageRenderer;
-use BaconQrCode\Renderer\RendererStyle\RendererStyle;
-use BaconQrCode\Writer;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -845,47 +843,7 @@ class Builder extends Component
      */
     protected function syncIntegrations(array $settings): void
     {
-        $slots = [
-            'webhook_url' => 'webhook',
-            'slack_webhook_url' => 'slack',
-            'zapier_webhook_url' => 'zapier',
-            'make_webhook_url' => 'make',
-            'crm_webhook_url' => 'crm',
-        ];
-
-        foreach ($slots as $settingsKey => $type) {
-            $url = trim((string) ($settings[$settingsKey] ?? ''));
-            $existing = $this->form->integrations()->where('type', $type)->first();
-
-            if ($url === '') {
-                $existing?->delete();
-
-                continue;
-            }
-
-            if ($existing && $existing->url === $url && $existing->status === 'active') {
-                // Unchanged active URL -- no-op, does not re-trigger review.
-                continue;
-            }
-
-            if ($existing) {
-                $existing->update([
-                    'url' => $url,
-                    'status' => 'pending_approval',
-                    'rejected_reason' => null,
-                    'reviewed_by' => null,
-                    'reviewed_at' => null,
-                ]);
-            } else {
-                FormIntegration::create([
-                    'form_id' => $this->form->id,
-                    'type' => $type,
-                    'url' => $url,
-                    'status' => 'pending_approval',
-                    'proposed_by' => auth()->id(),
-                ]);
-            }
-        }
+        app(FormIntegrationSync::class)->sync($this->form, $settings, auth()->id());
     }
 
     protected function hydrateState(): void
@@ -1056,17 +1014,7 @@ class Builder extends Component
     {
         abort_unless($this->form->isApprover(Auth::user()), 403);
 
-        $integration = $this->form->integrations()->where('type', $type)->first();
-
-        if (! $integration || $integration->status !== 'pending_approval') {
-            return;
-        }
-
-        $integration->update([
-            'status' => 'active',
-            'reviewed_by' => auth()->id(),
-            'reviewed_at' => now(),
-        ]);
+        app(FormIntegrationSync::class)->approve($this->form, $type, auth()->id());
     }
 
     public function rejectIntegration(string $type, string $reason): void
@@ -1079,18 +1027,7 @@ class Builder extends Component
             ]);
         }
 
-        $integration = $this->form->integrations()->where('type', $type)->first();
-
-        if (! $integration || $integration->status !== 'pending_approval') {
-            return;
-        }
-
-        $integration->update([
-            'status' => 'rejected',
-            'rejected_reason' => $reason,
-            'reviewed_by' => auth()->id(),
-            'reviewed_at' => now(),
-        ]);
+        app(FormIntegrationSync::class)->reject($this->form, $type, $reason, auth()->id());
     }
 
     public function promptRejectIntegration(string $type): void
@@ -1127,14 +1064,7 @@ class Builder extends Component
     /** The public link's QR, drawn server-side as SVG (R-30 share controls). */
     protected function qrSvg(string $url): string
     {
-        $writer = new Writer(
-            new ImageRenderer(
-                new RendererStyle(168, 0),
-                new SvgImageBackEnd
-            )
-        );
-
-        return trim(preg_replace('/^<\?xml[^>]*\?>\s*/', '', $writer->writeString($url)) ?? '');
+        return FormBuilderText::qrSvg($url);
     }
 
     public function render()
@@ -1156,62 +1086,16 @@ class Builder extends Component
 
     protected function sanitizeCustomCss(string $css): string
     {
-        $sanitized = preg_replace('/<[^>]*>/', '', $css) ?? '';
-        $sanitized = preg_replace('/@import\s+[^;]+;?/i', '', $sanitized) ?? '';
-        $sanitized = preg_replace('/expression\s*\([^)]*\)/i', '', $sanitized) ?? '';
-        $sanitized = preg_replace('/javascript\s*:/i', '', $sanitized) ?? '';
-        // EA-3 (S-25): no outside fetches -- a remote url() or @font-face would hand every
-        // respondent's IP address to a third party. Only data: URLs survive.
-        $sanitized = preg_replace('/url\s*\(\s*([\'"]?)\s*(?!data:)[^)]*\)/i', 'none', $sanitized) ?? '';
-        $sanitized = preg_replace('/@font-face\s*\{[^}]*\}/i', '', $sanitized) ?? '';
-
-        return trim($sanitized);
+        return FormBuilderText::customCss($css);
     }
 
     protected function parseAnswerKey(string $json): array
     {
-        $trimmed = trim($json);
-
-        if ($trimmed === '') {
-            return [];
-        }
-
-        $decoded = json_decode($trimmed, true);
-
-        return is_array($decoded) ? $decoded : [];
+        return FormBuilderText::answerKey($json);
     }
 
     protected function createVersionSnapshot(): void
     {
-        $nextVersion = (int) $this->form->versions()->max('version_number') + 1;
-
-        $fields = $this->form->fields()
-            ->orderBy('order')
-            ->get(['id', 'type', 'label', 'placeholder', 'options', 'validation_rules', 'order'])
-            ->map(fn ($field) => [
-                // EA-1: the id is recorded so answers can always be traced to a version.
-                'id' => $field->id,
-                'type' => $field->type,
-                'label' => $field->label,
-                'placeholder' => $field->placeholder,
-                'options' => $field->options,
-                'validation_rules' => $field->validation_rules,
-                'order' => $field->order,
-            ])
-            ->values()
-            ->all();
-
-        $this->form->versions()->create([
-            'user_id' => Auth::id(),
-            'version_number' => $nextVersion,
-            'title' => $this->form->title,
-            'description' => $this->form->description,
-            'settings' => $this->form->settings,
-            'fields_snapshot' => $fields,
-        ]);
-
-        $this->form->update([
-            'current_version' => $nextVersion,
-        ]);
+        app(FormVersionService::class)->snapshot($this->form, Auth::id());
     }
 }

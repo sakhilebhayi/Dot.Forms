@@ -32,6 +32,15 @@ Run **Deploy to Production** with `confirm=deploy` (`gh workflow run deploy.yml 
 - Cron: one scheduled command (forms:close-expired) and queued jobs on the named queues notifications, ai and default. The deploy installs 2 lines through the same locked, verified crontab block as the other Dot apps, so the account's crontab grows by 2 the first time. Every deploy log prints `== crontab: 2 line(s) for # dot-forms installed, M other line(s) preserved`; M must not shrink.
 - The smoke check requests `/`, `/login`, `/up`, the built CSS and a harmless `POST /up`, and fails the run if any is wrong or if a debug page is served.
 
+
+## The essential-only cron order (read this before relying on any scheduled job)
+
+By the owner's order of 2026-11-27 the shared host runs only scheduled work that sends email and notifications, the queue workers and the
+heartbeats. Everything else is paused while `DOT_CRON_ESSENTIAL_ONLY` is true (the default): that includes `forms:backup-database` (so there is
+**no nightly backup**, only the snapshot a deploy takes) and `forms:close-expired` (a close date is still enforced when a copy is submitted, so a
+closed form refuses copies, but the form is not flagged closed and the owner is not told until the job runs). `php artisan dot:cron-status`
+shows what is on and what is paused. Restart everything with `DOT_CRON_ESSENTIAL_ONLY=false` and `php artisan config:cache`.
+
 ## Known limits
 
 - env() is called in app code (app/Services/Ai/AiFormGenerator.php: OPENAI_MODEL), so caching config would make production ignore that .env value; config:cache is skipped until those calls move into config/.

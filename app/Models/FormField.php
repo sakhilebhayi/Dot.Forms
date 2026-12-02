@@ -40,7 +40,7 @@ class FormField extends Model
     /**
      * The attributes that are mass assignable.
      *
-     * @var array<int, string>
+     * @var list<string>
      */
     protected $fillable = [
         'form_id',
@@ -68,6 +68,8 @@ class FormField extends Model
 
     /**
      * Get the form that owns the field.
+     *
+     * @return BelongsTo<Form, $this>
      */
     public function form(): BelongsTo
     {
@@ -76,6 +78,8 @@ class FormField extends Model
 
     /**
      * Get AI suggestions for the field.
+     *
+     * @return HasMany<AiSuggestion, $this>
      */
     public function aiSuggestions(): HasMany
     {

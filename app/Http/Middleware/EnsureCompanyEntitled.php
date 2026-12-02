@@ -80,8 +80,8 @@ class EnsureCompanyEntitled
         $answer = $this->entitlements->forCompany((string) $team->infodot_team_uuid);
 
         // R-61: a platform InfoDot has switched off is off for everyone, whatever the company holds. Checked first.
-        if ($answer !== null && ($answer['available'] ?? true) === false) {
-            return $this->unavailable($request, $answer['message'] ?? null);
+        if ($answer !== null && $answer['available'] === false) {
+            return $this->unavailable($request, $answer['message']);
         }
 
         if ($answer === null || $answer['entitled'] === true) {
