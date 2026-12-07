@@ -12,6 +12,7 @@ use App\Http\Controllers\StartFormController;
 use App\Http\Middleware\AllowFormEmbedding;
 use App\Http\Middleware\AuthenticateGuardian;
 use App\Http\Middleware\EnsureCompanyEntitled;
+use App\Http\Middleware\FollowBusinessContext;
 use App\Livewire\Dashboard\Analytics as DashboardAnalytics;
 use App\Livewire\Forms\AiAnalytics;
 use App\Livewire\Forms\AiBuilder;
@@ -75,6 +76,9 @@ Route::middleware([
     'auth:sanctum',
     config('jetstream.auth_session'),
     'verified',
+    // R-81: the person's companies follow InfoDot during the session (off unless DOTCONNECT_ENABLED), ahead of the
+    // company check, which then reads a workspace the person still has. The public form below is deliberately outside.
+    FollowBusinessContext::class,
     // R-50: the company whose book is opened must still hold Dot.Forms. The public form below is deliberately outside.
     EnsureCompanyEntitled::class,
 ])->group(function () {

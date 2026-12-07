@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Middleware\EnsureCompanyEntitled;
+use App\Http\Middleware\FollowBusinessContext;
 use Laravel\Jetstream\Features;
 use Laravel\Jetstream\Http\Middleware\AuthenticateSession;
 
@@ -31,7 +32,9 @@ return [
     */
 
     // R-50: Jetstream's signed-in pages (team settings, API tokens) honour the company's entitlement too.
-    'middleware' => ['web', EnsureCompanyEntitled::class],
+    // R-81: and, ahead of that check, the person's companies follow InfoDot there as well (off unless
+    // DOTCONNECT_ENABLED; the public terms and policy pages in this group are passed straight through).
+    'middleware' => ['web', FollowBusinessContext::class, EnsureCompanyEntitled::class],
 
     'auth_session' => AuthenticateSession::class,
 
