@@ -3,6 +3,7 @@
 namespace App\Providers;
 
 use App\Http\Middleware\EnsureCompanyEntitled;
+use App\Http\Middleware\FollowBusinessContext;
 use App\Models\Team;
 use App\Models\User;
 use App\Support\EssentialCron;
@@ -36,7 +37,9 @@ class AppServiceProvider extends ServiceProvider
         EssentialCron::listen();
 
         // R-50: Livewire updates from a page in the signed-in area carry that page's entitlement check with them.
-        Livewire::addPersistentMiddleware([EnsureCompanyEntitled::class]);
+        // R-81: and, ahead of it, the follow of the person's companies (Livewire keeps the page's own order, where
+        // FollowBusinessContext is before the check). A public form's updates carry neither: its route has neither.
+        Livewire::addPersistentMiddleware([FollowBusinessContext::class, EnsureCompanyEntitled::class]);
 
         Gate::define('canCreateForm', fn (User $user, Team $team) => $user->can('canCreateForm', $team));
         Gate::define('canEditForm', fn (User $user, Team $team) => $user->can('canEditForm', $team));
