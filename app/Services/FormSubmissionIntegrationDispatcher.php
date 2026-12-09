@@ -5,9 +5,12 @@ namespace App\Services;
 use App\Jobs\DeliverSubmission;
 use App\Models\Form;
 use App\Models\FormDelivery;
+use App\Models\FormIntegration;
 use App\Models\FormSubmission;
 use App\Services\Ai\AiCrmFieldMapper;
 use App\Support\SsrfGuard;
+use Dot\Connect\Hub\Hub;
+use Dot\Connect\Support\Connect;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Throwable;
@@ -81,6 +84,12 @@ class FormSubmissionIntegrationDispatcher
             return;
         }
 
+        if ($integration->type === FormIntegration::INFODOT_PROCESS) {
+            $this->deliverToInfoDot($delivery, $form, $submission);
+
+            return;
+        }
+
         $url = (string) $integration->url;
         // Re-checked at send time and the connection pinned to the checked address (S-09):
         // a DNS answer that changes between the check and the request cannot be used.
@@ -130,6 +139,56 @@ class FormSubmissionIntegrationDispatcher
         $delivery->update(['status' => FormDelivery::FAILED, 'last_status_code' => $response->status(), 'last_error' => 'HTTP '.$response->status()]);
 
         throw new \RuntimeException('Delivery answered HTTP '.$response->status());
+    }
+
+    /**
+     * Tells InfoDot a copy arrived, so it starts the business process linked to this form. Only a reference leaves:
+     * the copy's number, when it came in, and a link to the desk, never an answer. InfoDot starts one run per copy however
+     * often it is told. A refusal (the link was removed in InfoDot, or the business left) is final; anything else is
+     * retried by the queue.
+     */
+    protected function deliverToInfoDot(FormDelivery $delivery, Form $form, FormSubmission $submission): void
+    {
+        $company = $form->team?->infodot_team_uuid;
+
+        if (! Connect::enabled() || ! is_string($company) || $company === '') {
+            $delivery->update(['status' => FormDelivery::BLOCKED, 'last_error' => 'Dot Connect is off or the business is not linked to InfoDot.']);
+
+            return;
+        }
+
+        $delivery->increment('attempts');
+
+        try {
+            $response = app(Hub::class)->request()->post('/process-starts', [
+                'company' => $company,
+                'form' => (string) $form->id,
+                'form_title' => mb_substr((string) $form->title, 0, 200),
+                'submission' => (string) $submission->id,
+                'submitted_at' => optional($submission->submitted_at ?? $submission->created_at)?->toIso8601String(),
+                'link' => route('teams.forms.submissions', [$form->team_id, $form->id]),
+            ]);
+        } catch (Throwable $exception) {
+            $delivery->update(['status' => FormDelivery::FAILED, 'last_error' => mb_substr('InfoDot could not be reached: '.class_basename($exception), 0, 250)]);
+
+            throw $exception;
+        }
+
+        if ($response->successful()) {
+            $delivery->update(['status' => FormDelivery::SENT, 'last_status_code' => $response->status(), 'last_error' => null, 'delivered_at' => now()]);
+
+            return;
+        }
+
+        if ($response->clientError() && $response->status() !== 429) {
+            $delivery->update(['status' => FormDelivery::BLOCKED, 'last_status_code' => $response->status(), 'last_error' => 'InfoDot did not start a process ('.$response->json('error', 'HTTP '.$response->status()).').']);
+
+            return;
+        }
+
+        $delivery->update(['status' => FormDelivery::FAILED, 'last_status_code' => $response->status(), 'last_error' => 'HTTP '.$response->status()]);
+
+        throw new \RuntimeException('InfoDot answered HTTP '.$response->status());
     }
 
     protected function resolvedData(Form $form, FormSubmission $submission): array

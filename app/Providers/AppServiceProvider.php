@@ -6,7 +6,9 @@ use App\Http\Middleware\EnsureCompanyEntitled;
 use App\Http\Middleware\FollowBusinessContext;
 use App\Models\Team;
 use App\Models\User;
+use App\Services\InfoDot\FormsRecords;
 use App\Support\EssentialCron;
+use Dot\Connect\Contracts\RecordsProvider;
 use Illuminate\Http\Middleware\TrustProxies;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
@@ -19,7 +21,8 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        // Dot Connect: InfoDot lists this business's forms when a process is linked to one (knowledge to execution, Phase 3).
+        $this->app->bind(RecordsProvider::class, FormsRecords::class);
     }
 
     /**

@@ -16,6 +16,15 @@ use Illuminate\Support\Str;
  */
 class FormIntegration extends Model
 {
+    /**
+     * InfoDot starts a business process on each new copy (knowledge to execution, Phase 3). Switched on and off from
+     * InfoDot, never typed in the builder; it carries a reference to the copy, never the answers.
+     */
+    public const INFODOT_PROCESS = 'infodot_process';
+
+    /** What the url column holds for it: the delivery goes to InfoDot through Dot Connect, not to an address. */
+    public const INFODOT_TARGET = 'infodot:process-starts';
+
     protected $fillable = [
         'form_id', 'type', 'url', 'status', 'rejected_reason', 'proposed_by', 'reviewed_by', 'reviewed_at',
     ];

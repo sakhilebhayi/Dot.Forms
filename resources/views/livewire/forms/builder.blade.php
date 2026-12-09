@@ -545,6 +545,9 @@
                         <input id="fb-privacy-url" type="url" wire:model.live="settings.privacy_url" class="cb-input" placeholder="https://" aria-describedby="fb-privacy-help" />
                         <p id="fb-privacy-help" class="cb-help">Shown under the submit button. Without it, respondents are pointed to the Dot.Forms privacy policy.</p>
                     </div>
+                    @if ($this->integrations->has(\App\Models\FormIntegration::INFODOT_PROCESS))
+                        <p class="cb-help" style="margin:0 0 10px;">Each new copy starts a business process in InfoDot. InfoDot is told the copy's number and gets a link to this desk, never the answers. It is switched on and off from the process in InfoDot.</p>
+                    @endif
                     <label class="cb-check" style="margin:0 0 10px;">
                         <input type="checkbox" wire:model.live="settings.integrations_include_device" />
                         <span>Send the respondent's IP address and browser to connected services (off: answers only)</span>
