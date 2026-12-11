@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Auth;
 
 /**
  * @property int $id
@@ -48,6 +49,19 @@ class Form extends Model
         // a slug change, must drop the cached copy under both the new and
         // the previous slug.
         static::saved(fn (Form $form) => $form->forgetPublicCache());
+
+        // Actionable workflows W2: a form made for an InfoDot process step tells InfoDot when it is published, taken out
+        // of use, archived or deleted. Who published it is kept on the step's row.
+        static::saved(function (Form $form): void {
+            if (! $form->wasChanged(['published_at', 'archived_at'])) {
+                return;
+            }
+            if ($form->wasChanged('published_at') && $form->published_at !== null) {
+                FormsInfoDotWork::where('form_id', $form->id)->update(['published_by' => Auth::id()]);
+            }
+            FormsInfoDotWork::reportFor((int) $form->id);
+        });
+        static::deleting(fn (Form $form) => FormsInfoDotWork::reportFor((int) $form->id));
         static::deleted(fn (Form $form) => $form->forgetPublicCache());
     }
 
