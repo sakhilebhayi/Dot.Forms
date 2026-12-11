@@ -5,6 +5,7 @@ namespace App\Livewire\Forms;
 use App\Events\FormBuilderUpdated;
 use App\Models\Form;
 use App\Models\FormDelivery;
+use App\Models\FormsInfoDotWork;
 use App\Models\FormTemplate;
 use App\Models\FormUserRole;
 use App\Models\FormVersion;
@@ -1132,6 +1133,9 @@ class Builder extends Component
             'logoUrl' => $this->form->logo_path ? asset('storage/'.$this->form->logo_path) : null,
             'coverUrl' => filled($this->settings['cover_path'] ?? null) ? asset('storage/'.$this->settings['cover_path']) : null,
             'collaborators' => $this->form->availableCollaborators(),
+            'processStep' => $step = FormsInfoDotWork::where('form_id', $this->form->id)->first(['context', 'link']),
+            // Only a web address goes in a link; anything else is left out rather than shown.
+            'processStepLink' => is_string($step?->link) && preg_match('#^https?://#i', $step->link) === 1 ? $step->link : null,
         ]);
     }
 

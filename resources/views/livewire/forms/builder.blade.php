@@ -43,6 +43,16 @@
         <p class="cb-note" role="status">{{ session('status') }}</p>
     @endif
 
+    @if ($processStep)
+        <p class="cb-note">
+            This form is a step of a business process in InfoDot{{ $processStep->context ? ': '.$processStep->context : '' }}.
+            Publishing it ticks that step.
+            @if ($processStepLink)
+                <a href="{{ $processStepLink }}" rel="noopener">See the step in InfoDot</a>
+            @endif
+        </p>
+    @endif
+
     {{-- Populated live by Echo presence (script at the bottom); hidden without an Echo client. --}}
     <div id="activeEditorsBanner" class="hidden cb-note">
         Also at this master right now: <span id="activeEditorsList"></span>

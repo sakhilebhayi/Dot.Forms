@@ -7,8 +7,10 @@ use App\Http\Middleware\FollowBusinessContext;
 use App\Models\Team;
 use App\Models\User;
 use App\Services\InfoDot\FormsRecords;
+use App\Services\InfoDot\FormsWorkReceiver;
 use App\Support\EssentialCron;
 use Dot\Connect\Contracts\RecordsProvider;
+use Dot\Connect\Contracts\WorkReceiver;
 use Illuminate\Http\Middleware\TrustProxies;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
@@ -21,6 +23,8 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
+        // Actionable workflows W2: InfoDot process steps done here become forms (work contract 0.4.2).
+        $this->app->bind(WorkReceiver::class, FormsWorkReceiver::class);
         // Dot Connect: InfoDot lists this business's forms when a process is linked to one (knowledge to execution, Phase 3).
         $this->app->bind(RecordsProvider::class, FormsRecords::class);
     }
