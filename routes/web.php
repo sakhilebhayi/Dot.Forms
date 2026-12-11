@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Auth\EcosystemAuthController;
 use App\Http\Controllers\CspReportController;
+use App\Http\Controllers\CurrentCompanyTemplatesController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\FormExportDownloadController;
 use App\Http\Controllers\GuardianHealthController;
@@ -122,6 +123,11 @@ Route::middleware([
 
     Route::get('/teams/{team}/forms/templates', Templates::class)
         ->name('teams.forms.templates');
+
+    // Actionable workflows W1: an InfoDot process step links to /templates?template=<slug>. InfoDot does not know this
+    // platform's company ids, so this opens the templates page of the company the person is working in, carrying the
+    // template it names; nothing is made until they press Use it.
+    Route::get('/templates', CurrentCompanyTemplatesController::class)->name('forms.templates.current');
 
     Route::get('/teams/{team}/forms/ai-builder', AiBuilder::class)
         ->name('teams.forms.ai-builder');

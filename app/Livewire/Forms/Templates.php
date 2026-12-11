@@ -8,6 +8,7 @@ use App\Services\FormTemplateService;
 use App\Support\FormTemplates;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
+use Livewire\Attributes\Locked;
 use Livewire\Component;
 
 /**
@@ -19,11 +20,18 @@ class Templates extends Component
 {
     public Team $team;
 
+    /** The built-in template an InfoDot process step named (?template=<slug>), shown first. */
+    #[Locked]
+    public ?string $suggested = null;
+
     public function mount(Team $team): void
     {
         Gate::authorize('view', $team);
 
         $this->team = $team;
+
+        $slug = request()->query('template');
+        $this->suggested = is_string($slug) && isset(FormTemplates::all()[$slug]) ? $slug : null;
     }
 
     public function useTemplate(string $slug): void
@@ -71,6 +79,7 @@ class Templates extends Component
     public function render()
     {
         return view('livewire.forms.templates', [
+            'suggestedTemplate' => $this->suggested !== null ? FormTemplates::all()[$this->suggested] : null,
             'builtIns' => collect(FormTemplates::all())->groupBy('group', preserveKeys: true),
             'teamTemplates' => FormTemplate::query()
                 ->where('team_id', $this->team->id)
