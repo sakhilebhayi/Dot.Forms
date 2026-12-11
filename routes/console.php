@@ -34,6 +34,9 @@ Schedule::job(new QueueHeartbeat)->everyFiveMinutes()->name('queue-heartbeat');
 Schedule::command('forms:apply-retention')->dailyAt('03:10')->withoutOverlapping()->onOneServer();
 
 // EA-6 (P-02): exports expire after a day; also pruned whenever a new one is asked for.
+// Digital office, O5: what people sent in and nobody has dealt with, sent to each company's InfoDot office every hour (counts only).
+Schedule::command('forms:report-activity')->hourlyAt(19)->withoutOverlapping()->onOneServer();
+
 Schedule::command('forms:prune-exports')->hourly()->withoutOverlapping()->onOneServer();
 
 // Nightly copy of the SQLite file, which holds the only copy of this app's
