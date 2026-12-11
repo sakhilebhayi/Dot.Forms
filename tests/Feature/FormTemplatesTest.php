@@ -13,6 +13,7 @@ use App\Support\FieldTypes;
 use App\Support\FormTemplates;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -34,6 +35,43 @@ class FormTemplatesTest extends TestCase
                 }
             }
         }
+    }
+
+    public function test_a_link_from_infodot_opens_the_working_companys_templates_with_the_named_one_first(): void
+    {
+        $owner = User::factory()->withPersonalTeam()->create();
+        $team = $owner->currentTeam;
+        $this->actingAs($owner);
+
+        $this->get('/templates?template=customer-enquiry')
+            ->assertRedirect(route('teams.forms.templates', ['team' => $team, 'template' => 'customer-enquiry']));
+        $this->get('/templates')->assertRedirect(route('teams.forms.templates', ['team' => $team]));
+
+        Livewire::withQueryParams(['template' => 'customer-enquiry'])->test(Templates::class, ['team' => $team])
+            ->assertSet('suggested', 'customer-enquiry')
+            ->assertSee('Suggested for your process step');
+
+        // Nothing is made until the person presses Use it.
+        $this->assertSame(0, Form::query()->count());
+    }
+
+    public function test_an_unknown_template_name_in_a_link_is_dropped(): void
+    {
+        $owner = User::factory()->withPersonalTeam()->create();
+        $this->actingAs($owner);
+
+        Livewire::withQueryParams(['template' => 'no-such-form'])->test(Templates::class, ['team' => $owner->currentTeam])
+            ->assertSet('suggested', null)
+            ->assertDontSee('Suggested for your process step');
+    }
+
+    public function test_the_suggested_template_cannot_be_changed_from_the_browser(): void
+    {
+        $owner = User::factory()->withPersonalTeam()->create();
+        $this->actingAs($owner);
+
+        $this->expectException(CannotUpdateLockedPropertyException::class);
+        Livewire::test(Templates::class, ['team' => $owner->currentTeam])->set('suggested', 'incident-report');
     }
 
     public function test_using_a_template_creates_a_working_draft_with_live_logic(): void

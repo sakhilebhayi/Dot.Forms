@@ -12,6 +12,24 @@
         <p class="cb-note" role="status">{{ session('status') }}</p>
     @endif
 
+    @if ($suggestedTemplate)
+        <section class="cb-sec" aria-labelledby="suggested-title">
+            <div class="cb-sec__head"><h2 id="suggested-title">Suggested for your process step</h2></div>
+            <div class="cb-register">
+                <div class="cb-bookrow" style="grid-template-columns:minmax(0,1fr) 150px 110px;" wire:key="suggested-{{ $suggested }}">
+                    <span>
+                        <b>{{ $suggestedTemplate['name'] }}</b><br>
+                        <span class="cb-dim">{{ $suggestedTemplate['description'] }}</span>
+                    </span>
+                    <span class="cb-dim">{{ count($suggestedTemplate['fields']) }} {{ Str::plural('field', count($suggestedTemplate['fields'])) }}</span>
+                    <span style="display:flex;justify-content:flex-end;">
+                        <button class="cb-btn cb-btn--primary cb-btn--sm" wire:click="useTemplate('{{ $suggested }}')" aria-label="Use it: the {{ $suggestedTemplate['name'] }} template">Use it</button>
+                    </span>
+                </div>
+            </div>
+        </section>
+    @endif
+
     @if ($teamTemplates->isNotEmpty())
         <section class="cb-sec">
             <div class="cb-sec__head"><h2>{{ $team->name }}'s own templates</h2></div>
