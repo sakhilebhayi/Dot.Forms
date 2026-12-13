@@ -1,9 +1,8 @@
-{{-- One built-in template in the list (T5): name, what it is for, its place and notice, how many fields, then Preview and
-     Use it. Expects: $slug, $template, $key; optional $note, said first under the name (why it is shown here). --}}
+{{-- One built-in template in the list (T5): name, what it is for, its place and notice, how many fields, then Preview
+     and Use it. Making it the company's own is on the preview, after seeing it. Expects: $slug, $template, $key. --}}
 <div class="cb-bookrow cb-tplrow" wire:key="{{ $key }}-{{ $slug }}">
     <span>
         <b>{{ $template['name'] }}</b>
-        @if (! empty($note))<br><span class="cb-tplrow__note">{{ $note }}</span>@endif
         <br><span class="cb-dim">{{ $template['description'] }}</span>
         @include('livewire.forms.partials.template-standard', ['standard' => $template['standard'] ?? []])
     </span>

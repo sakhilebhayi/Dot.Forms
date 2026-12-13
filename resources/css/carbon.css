@@ -1159,7 +1159,6 @@ body.cb {
 .cb-tplfind .cb-hint { min-height: 1.4em; }
 .cb-tplrow { grid-template-columns: minmax(0, 1fr) 110px auto; }
 .cb-tplrow__actions { display: flex; gap: 6px; justify-content: flex-end; flex-wrap: wrap; }
-.cb-tplrow__note { font-size: 12.5px; color: var(--cb-carbon-ink); }
 .cb-btn--danger-quiet { color: var(--cb-stamp-red); }
 .cb-tplempty { border: 1px dashed var(--cb-rule); border-radius: var(--cb-r); padding: 16px; margin: 8px 0 0; }
 .cb-tplempty p { margin: 0 0 10px; color: var(--cb-muted); }
@@ -1171,3 +1170,9 @@ body.cb {
 /* T5: where the next page of a multi-page form starts, in the preview. */
 .cb-preview__page { display: flex; align-items: center; gap: 10px; margin: 26px 0 18px; font: 600 11px var(--cb-mono); letter-spacing: .06em; text-transform: uppercase; color: var(--cbd-muted); }
 .cb-preview__page::before, .cb-preview__page::after { content: ''; flex: 1; border-top: 1px dashed var(--cbd-boxline); }
+.cb-tplwhy { margin: -4px 0 10px; color: var(--cb-muted); font-size: 13px; line-height: 1.5; max-width: 72ch; }
+.cb-tpledit { grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) auto; align-items: end; }
+.cb-tpledit .cb-field { margin: 0; }
+@media (max-width: 760px) {
+    .cb-tpledit { grid-template-columns: minmax(0, 1fr); align-items: stretch; }
+}

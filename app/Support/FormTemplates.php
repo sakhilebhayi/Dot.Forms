@@ -45,6 +45,20 @@ class FormTemplates
     }
 
     /**
+     * The published templates made for a journey stage (T5, "For your business"): those for that stage alone first, then
+     * by name.
+     *
+     * @return array<string, array<string, mixed>> keyed by template slug
+     */
+    public static function forStage(string $stage, int $limit = 3): array
+    {
+        $found = array_filter(self::published(), fn (array $template) => in_array($stage, $template['standard']['stages'] ?? [], true));
+        uksort($found, fn (string $a, string $b) => [count($found[$a]['standard']['stages']), $found[$a]['name']] <=> [count($found[$b]['standard']['stages']), $found[$b]['name']]);
+
+        return array_slice($found, 0, $limit, preserve_keys: true);
+    }
+
+    /**
      * Every template, published or not.
      *
      * @return array<string, array<string, mixed>> keyed by template slug

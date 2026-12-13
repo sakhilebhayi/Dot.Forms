@@ -50,6 +50,18 @@ class TemplatePreviewController extends Controller
             ->with('status', 'Drafted from the "'.$template['name'].'" template — set it, then publish.');
     }
 
+    /** "Make it ours" on the preview of a built-in: the company's own copy (T5), then back to the templates page. */
+    public function copyLibrary(Request $request, Team $team, string $slug, FormTemplateService $templates): RedirectResponse
+    {
+        Gate::authorize('canEditForm', $team);
+        $copy = $templates->companyCopy($slug, $team, $request->user());
+        abort_if($copy === null, 404);
+
+        return redirect()->route('teams.forms.templates', $team)->with('status', $copy->wasRecentlyCreated
+            ? '"'.$copy->name.'" is now one of '.$team->name."'s templates. Rename it or describe it below; the official one stays as it is."
+            : '"'.$copy->name.'" is already one of '.$team->name."'s templates.");
+    }
+
     /** "Start from it" on the preview of a company's own template. */
     public function useCompany(Request $request, Team $team, int $template, FormTemplateService $templates, TemplateUses $uses): RedirectResponse
     {
@@ -74,6 +86,7 @@ class TemplatePreviewController extends Controller
             'template' => $template,
             'fields' => $preview->fields($template),
             'canUse' => Gate::allows('canCreateForm', $team),
+            'canEdit' => Gate::allows('canEditForm', $team),
         ] + $which)->header('Cache-Control', 'private, no-store');
     }
 }

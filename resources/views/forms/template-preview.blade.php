@@ -4,6 +4,8 @@
     $standard = $template['standard'] ?? [];
     $place = \App\Support\FormTemplates::JURISDICTIONS[$standard['jurisdiction'] ?? ''] ?? null;
     $questions = collect($fields)->whereNotNull('number')->count();
+    $basedOn = isset($company) && is_array($company->payload['based_on'] ?? null) ? $company->payload['based_on'] : null;
+    $basedLine = $basedOn ? 'Based on the official '.($basedOn['name'] ?? 'template').(! empty($basedOn['version']) ? ', version '.$basedOn['version'] : '') : null;
     $useRoute = isset($company)
         ? route('teams.forms.templates.company.use', [$team, $company])
         : route('teams.forms.templates.library.use', [$team, $slug]);
@@ -24,6 +26,12 @@
                 <button type="submit" class="cb-btn cb-btn--primary">Start from it</button>
             </form>
         @endif
+        @if ($canEdit && ! isset($company))
+            <form method="POST" action="{{ route('teams.forms.templates.library.copy', [$team, $slug]) }}">
+                @csrf
+                <button type="submit" class="cb-btn">Make it ours</button>
+            </form>
+        @endif
     </div>
 
     <p class="cb-preview-meta">
@@ -31,6 +39,7 @@
         @if ($place) · {{ $place }} @endif
         @if (! empty($standard['version'])) · Version {{ $standard['version'] }} @endif
         @if (! empty($standard['reviewed_on'])) · Reviewed {{ \Illuminate\Support\Carbon::parse($standard['reviewed_on'])->format('j F Y') }} @endif
+        @if ($basedLine) · {{ $basedLine }} @endif
     </p>
     @if (! empty($standard['notice']))
         <p class="cb-note cb-preview-notice">{{ $standard['notice'] }}</p>
