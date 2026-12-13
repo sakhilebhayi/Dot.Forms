@@ -42,13 +42,16 @@ class CompanyTemplateCopyTest extends TestCase
 
         $copy = FormTemplate::query()->sole();
         $this->assertSame($team->id, $copy->team_id);
-        $this->assertSame(['slug' => 'leave-application', 'name' => 'Leave application', 'version' => $official['standard']['version']], $copy->payload['based_on']);
+        $this->assertSame(['slug' => 'leave-application', 'name' => 'Leave application', 'version' => $official['standard']['version'],
+            'jurisdiction' => 'ZA', 'notice' => $official['standard']['notice']], $copy->payload['based_on']);
         $this->assertSame($official['fields'], $copy->payload['fields']);
         $this->assertArrayNotHasKey('standard', $copy->payload);
 
         Livewire::test(Templates::class, ['team' => $team])
             ->assertSee('Based on the official Leave application, version '.$official['standard']['version']);
-        $this->get(route('teams.forms.templates.company', [$team, $copy]))->assertOk()->assertSee('Based on the official Leave application');
+        Livewire::test(Templates::class, ['team' => $team])->assertSeeInOrder([$team->name."'s own templates", 'South Africa · A starting point, not legal advice.', 'Based on the official']);
+        $this->get(route('teams.forms.templates.company', [$team, $copy]))->assertOk()->assertSee('Based on the official Leave application')
+            ->assertSee('South Africa')->assertSee('A starting point, not legal advice.');
 
         // Using the copy makes the same form the official one makes.
         Livewire::test(Templates::class, ['team' => $team])->call('useTeamTemplate', $copy->id);
@@ -71,6 +74,10 @@ class CompanyTemplateCopyTest extends TestCase
             ->assertSee('Mabena leave form')->assertSee('For the site teams.');
 
         $this->assertSame('Mabena leave form', $copy->fresh()->name);
+
+        // A draft from the renamed copy carries the new name.
+        Livewire::test(Templates::class, ['team' => $team])->call('useTeamTemplate', $copy->id);
+        $this->assertSame('Mabena leave form', Form::query()->sole()->title);
         $this->assertSame($before, FormTemplates::find('leave-application'));
     }
 
@@ -99,6 +106,19 @@ class CompanyTemplateCopyTest extends TestCase
         }
         $this->assertSame('Leave application', $copy->fresh()->name);
         $this->post(route('teams.forms.templates.library.copy', [$team, 'leave-application']))->assertForbidden();
+    }
+
+    public function test_renaming_a_template_saved_from_the_press_keeps_the_forms_own_title(): void
+    {
+        $team = $this->owner->currentTeam;
+        $template = FormTemplate::query()->create(['team_id' => $team->id, 'name' => 'Standard site visit', 'created_by' => $this->owner->id,
+            'payload' => ['name' => 'Site visit form', 'fields' => [['key' => 'who', 'type' => 'text', 'label' => 'Visitor']]]]);
+
+        Livewire::test(Templates::class, ['team' => $team])->call('editTeamTemplate', $template->id)
+            ->set('editName', 'Site visit, short')->call('saveTeamTemplate')->call('useTeamTemplate', $template->id);
+
+        $this->assertSame('Site visit form', $template->fresh()->payload['name']);
+        $this->assertSame('Site visit form', Form::query()->sole()->title);
     }
 
     public function test_an_unknown_template_cannot_be_copied(): void

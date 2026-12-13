@@ -33,7 +33,10 @@ class TemplatePreviewController extends Controller
         Gate::authorize('view', $team);
         $found = FormTemplate::query()->where('team_id', $team->id)->findOrFail($template);
 
-        return $this->show($team, ['name' => $found->name, 'description' => $found->description, 'fields' => $found->payload['fields'] ?? [], 'standard' => []] + (array) $found->payload, $preview, ['company' => $found]);
+        $basedOn = is_array($found->payload['based_on'] ?? null) ? $found->payload['based_on'] : [];
+        $standard = array_filter(['jurisdiction' => $basedOn['jurisdiction'] ?? null, 'notice' => $basedOn['notice'] ?? null]);
+
+        return $this->show($team, ['name' => $found->name, 'description' => $found->description, 'standard' => $standard] + (array) $found->payload, $preview, ['company' => $found]);
     }
 
     /** "Start from it" on the preview of a built-in: a draft, opened in the press. Nothing is published. */

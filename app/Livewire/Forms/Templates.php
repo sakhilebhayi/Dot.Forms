@@ -100,7 +100,15 @@ class Templates extends Component
         ], attributes: ['editName' => 'name', 'editDescription' => 'description']);
 
         $template = FormTemplate::query()->where('team_id', $this->team->id)->findOrFail((int) $this->editingId);
-        $template->update(['name' => trim($this->editName), 'description' => trim($this->editDescription) ?: null]);
+        $name = trim($this->editName);
+        $payload = $template->payload;
+        // A draft takes its title from the payload: where it carried the template's old name, it follows the new one. A
+        // template saved from the press under a name of its own keeps the form's title, as before.
+        if (($payload['name'] ?? null) === $template->name) {
+            $payload['name'] = $name;
+        }
+
+        $template->update(['name' => $name, 'description' => trim($this->editDescription) ?: null, 'payload' => $payload]);
 
         $this->cancelEdit();
         session()->flash('status', 'Saved. Forms already made from it are untouched.');

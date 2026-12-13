@@ -143,7 +143,9 @@ class FormTemplateService
 
         $payload = $official;
         unset($payload['standard'], $payload['group']);
-        $payload['based_on'] = ['slug' => $slug, 'name' => $official['name'], 'version' => $version];
+        // Where it applies and its notice travel with the copy, so the company's version still says them.
+        $payload['based_on'] = ['slug' => $slug, 'name' => $official['name'], 'version' => $version,
+            'jurisdiction' => $official['standard']['jurisdiction'] ?? null, 'notice' => $official['standard']['notice'] ?? null];
 
         return FormTemplate::query()->create([
             'team_id' => $team->id,

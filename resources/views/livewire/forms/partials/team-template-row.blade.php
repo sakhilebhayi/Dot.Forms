@@ -29,6 +29,7 @@
         <b>{{ $template->name }}</b>
         <br><span class="cb-dim">{{ $template->description ?: $team->name."'s own template" }}</span>
         @if ($basedLine)
+            @include('livewire.forms.partials.template-standard', ['standard' => $basedOn])
             <br><small class="cb-dim">{{ $basedLine }}</small>
         @endif
     </span>
