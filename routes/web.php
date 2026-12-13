@@ -10,6 +10,7 @@ use App\Http\Controllers\NotificationMuteController;
 use App\Http\Controllers\RespondentFileController;
 use App\Http\Controllers\SchedulerProbeController;
 use App\Http\Controllers\StartFormController;
+use App\Http\Controllers\TemplatePreviewController;
 use App\Http\Middleware\AllowFormEmbedding;
 use App\Http\Middleware\AuthenticateGuardian;
 use App\Http\Middleware\EnsureCompanyEntitled;
@@ -123,6 +124,16 @@ Route::middleware([
 
     Route::get('/teams/{team}/forms/templates', Templates::class)
         ->name('teams.forms.templates');
+
+    // Connected template library T5: a template shown as the form it makes, before anything is made.
+    Route::get('/teams/{team}/forms/templates/library/{slug}', [TemplatePreviewController::class, 'library'])
+        ->where('slug', '[a-z0-9]+(?:-[a-z0-9]+)*')->name('teams.forms.templates.library');
+    Route::get('/teams/{team}/forms/templates/company/{template}', [TemplatePreviewController::class, 'company'])
+        ->whereNumber('template')->name('teams.forms.templates.company');
+    Route::post('/teams/{team}/forms/templates/library/{slug}', [TemplatePreviewController::class, 'useLibrary'])
+        ->where('slug', '[a-z0-9]+(?:-[a-z0-9]+)*')->middleware('throttle:20,1')->name('teams.forms.templates.library.use');
+    Route::post('/teams/{team}/forms/templates/company/{template}', [TemplatePreviewController::class, 'useCompany'])
+        ->whereNumber('template')->middleware('throttle:20,1')->name('teams.forms.templates.company.use');
 
     // Actionable workflows W1: an InfoDot process step links to /templates?template=<slug>. InfoDot does not know this
     // platform's company ids, so this opens the templates page of the company the person is working in, carrying the

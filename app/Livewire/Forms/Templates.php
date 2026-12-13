@@ -5,6 +5,7 @@ namespace App\Livewire\Forms;
 use App\Models\FormTemplate;
 use App\Models\Team;
 use App\Services\FormTemplateService;
+use App\Services\TemplateUses;
 use App\Support\FormTemplates;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
@@ -19,6 +20,9 @@ use Livewire\Component;
 class Templates extends Component
 {
     public Team $team;
+
+    /** T5: words to find a template by (name, description, group or a question). */
+    public string $search = '';
 
     /** The built-in template an InfoDot process step named (?template=<slug>), shown first. */
     #[Locked]
@@ -43,6 +47,7 @@ class Templates extends Component
         abort_if($payload === null, 404);
 
         $form = app(FormTemplateService::class)->instantiate($payload, $this->team, Auth::user());
+        app(TemplateUses::class)->record(Auth::user(), $this->team, TemplateUses::LIBRARY, $slug);
 
         session()->flash('status', 'Drafted from the "'.$payload['name'].'" template — set it, then publish.');
 
@@ -58,6 +63,7 @@ class Templates extends Component
             ->findOrFail($templateId);
 
         $form = app(FormTemplateService::class)->instantiate($template->payload, $this->team, Auth::user());
+        app(TemplateUses::class)->record(Auth::user(), $this->team, TemplateUses::COMPANY, (string) $template->id);
 
         session()->flash('status', 'Drafted from your "'.$template->name.'" template.');
 
@@ -78,13 +84,43 @@ class Templates extends Component
 
     public function render()
     {
+        $words = $this->words();
+        $builtIns = collect(FormTemplates::published())
+            ->filter(fn (array $template) => $this->matches($words, [$template['name'], $template['description'] ?? '', $template['group'] ?? '', ...array_column($template['fields'] ?? [], 'label')]));
+        $teamTemplates = FormTemplate::query()->where('team_id', $this->team->id)->orderBy('name')->get()
+            ->filter(fn (FormTemplate $template) => $this->matches($words, [$template->name, (string) $template->description, ...array_column($template->payload['fields'] ?? [], 'label')]));
+
         return view('livewire.forms.templates', [
             'suggestedTemplate' => $this->suggested !== null ? FormTemplates::find($this->suggested) : null,
-            'builtIns' => collect(FormTemplates::published())->groupBy('group', preserveKeys: true),
-            'teamTemplates' => FormTemplate::query()
-                ->where('team_id', $this->team->id)
-                ->orderBy('name')
-                ->get(),
+            'builtIns' => $builtIns->groupBy('group', preserveKeys: true),
+            'teamTemplates' => $teamTemplates,
+            'recent' => $words === [] ? app(TemplateUses::class)->recent(Auth::user(), $this->team) : [],
+            'found' => $builtIns->count() + $teamTemplates->count(),
         ]);
+    }
+
+    /** @return list<string> */
+    private function words(): array
+    {
+        return array_values(array_filter(preg_split('/\s+/', mb_strtolower(trim(mb_substr($this->search, 0, 80)))) ?: []));
+    }
+
+    /**
+     * Every word is found somewhere in the template's text.
+     *
+     * @param  list<string>  $words
+     * @param  list<string|null>  $texts
+     */
+    private function matches(array $words, array $texts): bool
+    {
+        $haystack = mb_strtolower(implode(' ', array_map('strval', $texts)));
+
+        foreach ($words as $word) {
+            if (! str_contains($haystack, $word)) {
+                return false;
+            }
+        }
+
+        return true;
     }
 }
