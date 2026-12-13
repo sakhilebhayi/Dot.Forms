@@ -7,10 +7,48 @@ namespace App\Support;
  * business forms, not placeholders. Each field carries a symbolic `key` local to its
  * template; FormTemplateService remaps keys to fresh uuids when a template is used, so
  * visibility rules survive instantiation. A template may only use registry types.
+ *
+ * Every template carries the template standard (T1) under `standard`, the same shape as Dot.Sheet's: version, status,
+ * owner, when it was reviewed and when it is due again, its jurisdiction, QA status, the InfoDot processes and journey
+ * stages it serves, an optional notice shown with it, and whether it holds sample data (never). Only published
+ * templates are offered or used: find() and published() leave the others out, and all() is for checking them.
  */
 class FormTemplates
 {
-    /** @return array<string, array<string, mixed>> keyed by template slug */
+    public const PUBLISHED = 'published';
+
+    /** What the standard holds, in order. */
+    public const STANDARD = ['version', 'status', 'owner', 'reviewed_on', 'review_due_on', 'jurisdiction', 'qa_status', 'processes', 'stages', 'notice', 'sample_data'];
+
+    public const JURISDICTIONS = ['ZA' => 'South Africa', 'any' => 'Any country'];
+
+    public const STAGES = ['start', 'manage', 'grow'];
+
+    /**
+     * The templates that may be offered and used.
+     *
+     * @return array<string, array<string, mixed>> keyed by template slug
+     */
+    public static function published(): array
+    {
+        return array_filter(self::all(), fn (array $template) => ($template['standard']['status'] ?? null) === self::PUBLISHED);
+    }
+
+    /**
+     * A published template by its slug.
+     *
+     * @return array<string, mixed>|null
+     */
+    public static function find(string $slug): ?array
+    {
+        return self::published()[$slug] ?? null;
+    }
+
+    /**
+     * Every template, published or not.
+     *
+     * @return array<string, array<string, mixed>> keyed by template slug
+     */
     public static function all(): array
     {
         return [
@@ -19,6 +57,19 @@ class FormTemplates
                 'group' => 'Human resources',
                 'description' => 'Leave type, dates and the supporting note when it is sick leave.',
                 'settings' => ['confirmation_message' => 'Your leave application is in — you will hear back once it has been decided.'],
+                'standard' => [
+                    'version' => '1.0',
+                    'status' => 'published',
+                    'owner' => 'InfoDot library',
+                    'reviewed_on' => '2026-12-13',
+                    'review_due_on' => '2027-12-13',
+                    'jurisdiction' => 'ZA',
+                    'qa_status' => 'tested',
+                    'processes' => ['approving-and-recording-leave'],
+                    'stages' => ['manage'],
+                    'notice' => 'A starting point, not legal advice.',
+                    'sample_data' => false,
+                ],
                 'fields' => [
                     ['key' => 'name', 'type' => 'text', 'label' => 'Employee full name', 'required' => true],
                     ['key' => 'number', 'type' => 'text', 'label' => 'Employee number', 'placeholder' => 'As on your payslip'],
@@ -36,6 +87,19 @@ class FormTemplates
                 'group' => 'Human resources',
                 'description' => 'Candidate details, the role, CV upload and POPIA consent, over two pages.',
                 'settings' => ['consent_required' => false],
+                'standard' => [
+                    'version' => '1.0',
+                    'status' => 'published',
+                    'owner' => 'InfoDot library',
+                    'reviewed_on' => '2026-12-13',
+                    'review_due_on' => '2027-12-13',
+                    'jurisdiction' => 'ZA',
+                    'qa_status' => 'tested',
+                    'processes' => ['hiring-and-onboarding-an-employee', 'writing-a-job-description-and-advert'],
+                    'stages' => ['manage'],
+                    'notice' => 'A starting point, not legal advice.',
+                    'sample_data' => false,
+                ],
                 'fields' => [
                     ['key' => 'name', 'type' => 'text', 'label' => 'Full name', 'required' => true],
                     ['key' => 'email', 'type' => 'email', 'label' => 'Email address', 'required' => true],
@@ -55,6 +119,19 @@ class FormTemplates
                 'group' => 'Human resources',
                 'description' => 'What payroll and IT need on day one, with banking details on their own page.',
                 'settings' => [],
+                'standard' => [
+                    'version' => '1.0',
+                    'status' => 'published',
+                    'owner' => 'InfoDot library',
+                    'reviewed_on' => '2026-12-13',
+                    'review_due_on' => '2027-12-13',
+                    'jurisdiction' => 'ZA',
+                    'qa_status' => 'tested',
+                    'processes' => ['hiring-and-onboarding-an-employee'],
+                    'stages' => ['manage'],
+                    'notice' => 'A starting point, not legal advice.',
+                    'sample_data' => false,
+                ],
                 'fields' => [
                     ['key' => 'name', 'type' => 'text', 'label' => 'Full name', 'required' => true],
                     ['key' => 'id', 'type' => 'text', 'label' => 'ID / passport number', 'required' => true],
@@ -75,6 +152,19 @@ class FormTemplates
                 'group' => 'Human resources',
                 'description' => 'Why people leave, what they would change, and whether they would return.',
                 'settings' => [],
+                'standard' => [
+                    'version' => '1.0',
+                    'status' => 'published',
+                    'owner' => 'InfoDot library',
+                    'reviewed_on' => '2026-12-13',
+                    'review_due_on' => '2027-12-13',
+                    'jurisdiction' => 'any',
+                    'qa_status' => 'tested',
+                    'processes' => ['when-an-employee-resigns-or-leaves'],
+                    'stages' => ['manage'],
+                    'notice' => null,
+                    'sample_data' => false,
+                ],
                 'fields' => [
                     ['key' => 'role', 'type' => 'text', 'label' => 'Your role', 'required' => true],
                     ['key' => 'tenure', 'type' => 'select', 'label' => 'Time with the company', 'choices' => ['Under 1 year', '1–3 years', '3–5 years', 'Over 5 years']],
@@ -94,6 +184,19 @@ class FormTemplates
                 'group' => 'Human resources',
                 'description' => 'Was the course worth the day: content, trainer, usefulness.',
                 'settings' => [],
+                'standard' => [
+                    'version' => '1.0',
+                    'status' => 'published',
+                    'owner' => 'InfoDot library',
+                    'reviewed_on' => '2026-12-13',
+                    'review_due_on' => '2027-12-13',
+                    'jurisdiction' => 'any',
+                    'qa_status' => 'tested',
+                    'processes' => ['training-employees-and-keeping-training-records'],
+                    'stages' => ['manage'],
+                    'notice' => null,
+                    'sample_data' => false,
+                ],
                 'fields' => [
                     ['key' => 'course', 'type' => 'text', 'label' => 'Course attended', 'required' => true],
                     ['key' => 'date', 'type' => 'date', 'label' => 'Date attended'],
@@ -110,6 +213,19 @@ class FormTemplates
                 'group' => 'Finance',
                 'description' => 'One expense per claim, with the slip attached and VAT split out.',
                 'settings' => [],
+                'standard' => [
+                    'version' => '1.0',
+                    'status' => 'published',
+                    'owner' => 'InfoDot library',
+                    'reviewed_on' => '2026-12-13',
+                    'review_due_on' => '2027-12-13',
+                    'jurisdiction' => 'any',
+                    'qa_status' => 'tested',
+                    'processes' => ['tracking-expenses-and-receipts', 'approving-and-paying-expense-claims'],
+                    'stages' => ['start', 'manage'],
+                    'notice' => null,
+                    'sample_data' => false,
+                ],
                 'fields' => [
                     ['key' => 'name', 'type' => 'text', 'label' => 'Claimant', 'required' => true],
                     ['key' => 'date', 'type' => 'date', 'label' => 'Date of expense', 'required' => true],
@@ -126,6 +242,19 @@ class FormTemplates
                 'group' => 'Finance',
                 'description' => 'What is needed, from whom, for how much — with a motivation above R10 000.',
                 'settings' => [],
+                'standard' => [
+                    'version' => '1.0',
+                    'status' => 'published',
+                    'owner' => 'InfoDot library',
+                    'reviewed_on' => '2026-12-13',
+                    'review_due_on' => '2027-12-13',
+                    'jurisdiction' => 'any',
+                    'qa_status' => 'tested',
+                    'processes' => ['buying-from-a-supplier'],
+                    'stages' => ['manage'],
+                    'notice' => null,
+                    'sample_data' => false,
+                ],
                 'fields' => [
                     ['key' => 'requester', 'type' => 'text', 'label' => 'Requested by', 'required' => true],
                     ['key' => 'item', 'type' => 'text', 'label' => 'Item or service', 'required' => true],
@@ -143,6 +272,19 @@ class FormTemplates
                 'group' => 'Operations',
                 'description' => 'What happened, where, injuries and photos — injury details only appear when needed.',
                 'settings' => [],
+                'standard' => [
+                    'version' => '1.0',
+                    'status' => 'published',
+                    'owner' => 'InfoDot library',
+                    'reviewed_on' => '2026-12-13',
+                    'review_due_on' => '2027-12-13',
+                    'jurisdiction' => 'any',
+                    'qa_status' => 'tested',
+                    'processes' => ['workplace-health-and-safety-basics'],
+                    'stages' => ['manage'],
+                    'notice' => null,
+                    'sample_data' => false,
+                ],
                 'fields' => [
                     ['key' => 'reporter', 'type' => 'text', 'label' => 'Reported by', 'required' => true],
                     ['key' => 'when', 'type' => 'datetime', 'label' => 'When it happened', 'required' => true],
@@ -161,6 +303,19 @@ class FormTemplates
                 'group' => 'Operations',
                 'description' => 'A walk-through with scores, findings and the inspector\'s signature.',
                 'settings' => [],
+                'standard' => [
+                    'version' => '1.0',
+                    'status' => 'published',
+                    'owner' => 'InfoDot library',
+                    'reviewed_on' => '2026-12-13',
+                    'review_due_on' => '2027-12-13',
+                    'jurisdiction' => 'any',
+                    'qa_status' => 'tested',
+                    'processes' => ['workplace-health-and-safety-basics'],
+                    'stages' => ['manage'],
+                    'notice' => null,
+                    'sample_data' => false,
+                ],
                 'fields' => [
                     ['key' => 'site', 'type' => 'text', 'label' => 'Site', 'required' => true],
                     ['key' => 'inspector', 'type' => 'text', 'label' => 'Inspector', 'required' => true],
@@ -180,6 +335,19 @@ class FormTemplates
                 'group' => 'Operations',
                 'description' => 'What is broken, where, and how urgently it is needed back.',
                 'settings' => [],
+                'standard' => [
+                    'version' => '1.0',
+                    'status' => 'published',
+                    'owner' => 'InfoDot library',
+                    'reviewed_on' => '2026-12-13',
+                    'review_due_on' => '2027-12-13',
+                    'jurisdiction' => 'any',
+                    'qa_status' => 'tested',
+                    'processes' => ['maintaining-equipment-and-vehicles'],
+                    'stages' => ['manage'],
+                    'notice' => null,
+                    'sample_data' => false,
+                ],
                 'fields' => [
                     ['key' => 'requester', 'type' => 'text', 'label' => 'Reported by', 'required' => true],
                     ['key' => 'location', 'type' => 'text', 'label' => 'Location', 'required' => true],
@@ -195,6 +363,19 @@ class FormTemplates
                 'group' => 'Operations',
                 'description' => 'Pre-use check: pass/fail items and what was found.',
                 'settings' => [],
+                'standard' => [
+                    'version' => '1.0',
+                    'status' => 'published',
+                    'owner' => 'InfoDot library',
+                    'reviewed_on' => '2026-12-13',
+                    'review_due_on' => '2027-12-13',
+                    'jurisdiction' => 'any',
+                    'qa_status' => 'tested',
+                    'processes' => ['maintaining-equipment-and-vehicles'],
+                    'stages' => ['manage'],
+                    'notice' => null,
+                    'sample_data' => false,
+                ],
                 'fields' => [
                     ['key' => 'equipment', 'type' => 'text', 'label' => 'Equipment / plant number', 'required' => true],
                     ['key' => 'operator', 'type' => 'text', 'label' => 'Operator', 'required' => true],
@@ -212,6 +393,19 @@ class FormTemplates
                 'group' => 'Business',
                 'description' => 'Company details, CIPC registration and banking documents, over two pages.',
                 'settings' => [],
+                'standard' => [
+                    'version' => '1.0',
+                    'status' => 'published',
+                    'owner' => 'InfoDot library',
+                    'reviewed_on' => '2026-12-13',
+                    'review_due_on' => '2027-12-13',
+                    'jurisdiction' => 'ZA',
+                    'qa_status' => 'tested',
+                    'processes' => ['opening-an-account-with-a-supplier'],
+                    'stages' => ['start'],
+                    'notice' => null,
+                    'sample_data' => false,
+                ],
                 'fields' => [
                     ['key' => 'company', 'type' => 'text', 'label' => 'Registered company name', 'required' => true],
                     ['key' => 'trading', 'type' => 'text', 'label' => 'Trading name'],
@@ -233,6 +427,19 @@ class FormTemplates
                 'group' => 'Business',
                 'description' => 'A short way in: who they are, what they need, how to reach them.',
                 'settings' => [],
+                'standard' => [
+                    'version' => '1.0',
+                    'status' => 'published',
+                    'owner' => 'InfoDot library',
+                    'reviewed_on' => '2026-12-13',
+                    'review_due_on' => '2027-12-13',
+                    'jurisdiction' => 'any',
+                    'qa_status' => 'tested',
+                    'processes' => ['answering-a-customer-enquiry'],
+                    'stages' => ['start'],
+                    'notice' => null,
+                    'sample_data' => false,
+                ],
                 'fields' => [
                     ['key' => 'name', 'type' => 'text', 'label' => 'Your name', 'required' => true],
                     ['key' => 'email', 'type' => 'email', 'label' => 'Email', 'required' => true],
@@ -247,6 +454,19 @@ class FormTemplates
                 'group' => 'Business',
                 'description' => 'Rating, likelihood to recommend, and the follow-up question only unhappy clients see.',
                 'settings' => [],
+                'standard' => [
+                    'version' => '1.0',
+                    'status' => 'published',
+                    'owner' => 'InfoDot library',
+                    'reviewed_on' => '2026-12-13',
+                    'review_due_on' => '2027-12-13',
+                    'jurisdiction' => 'any',
+                    'qa_status' => 'tested',
+                    'processes' => ['collecting-and-acting-on-customer-feedback'],
+                    'stages' => ['manage'],
+                    'notice' => null,
+                    'sample_data' => false,
+                ],
                 'fields' => [
                     ['key' => 'service', 'type' => 'rating', 'label' => 'How was the service?', 'required' => true],
                     ['key' => 'recommend', 'type' => 'scale', 'label' => 'How likely are you to recommend us? (0–10)', 'required' => true],
@@ -265,6 +485,19 @@ class FormTemplates
                 'group' => 'Business',
                 'description' => 'What the client needs priced, by when, and where to send it.',
                 'settings' => [],
+                'standard' => [
+                    'version' => '1.0',
+                    'status' => 'published',
+                    'owner' => 'InfoDot library',
+                    'reviewed_on' => '2026-12-13',
+                    'review_due_on' => '2027-12-13',
+                    'jurisdiction' => 'any',
+                    'qa_status' => 'tested',
+                    'processes' => ['writing-and-sending-a-quote'],
+                    'stages' => ['start'],
+                    'notice' => null,
+                    'sample_data' => false,
+                ],
                 'fields' => [
                     ['key' => 'company', 'type' => 'text', 'label' => 'Company / name', 'required' => true],
                     ['key' => 'email', 'type' => 'email', 'label' => 'Email for the quote', 'required' => true],
@@ -275,11 +508,96 @@ class FormTemplates
                 ],
             ],
 
+            'customer-complaint' => [
+                'name' => 'Customer complaint',
+                'group' => 'Business',
+                'description' => 'What went wrong, the order it relates to and what the customer would like done, logged the day it comes in.',
+                'settings' => ['confirmation_message' => 'Thank you. Your complaint is logged and we will come back to you with a first answer.'],
+                'standard' => [
+                    'version' => '1.0',
+                    'status' => 'published',
+                    'owner' => 'InfoDot library',
+                    'reviewed_on' => '2026-12-13',
+                    'review_due_on' => '2027-12-13',
+                    'jurisdiction' => 'any',
+                    'qa_status' => 'tested',
+                    'processes' => ['handling-a-customer-complaint'],
+                    'stages' => ['start'],
+                    'notice' => null,
+                    'sample_data' => false,
+                ],
+                'fields' => [
+                    ['key' => 'name', 'type' => 'text', 'label' => 'Your name', 'required' => true],
+                    ['key' => 'email', 'type' => 'email', 'label' => 'Email address', 'required' => true],
+                    ['key' => 'phone', 'type' => 'phone', 'label' => 'Phone number', 'helper' => 'If you would rather we phone you.'],
+                    ['key' => 'reference', 'type' => 'text', 'label' => 'Order, invoice or account number', 'placeholder' => 'If you have one'],
+                    ['key' => 'date', 'type' => 'date', 'label' => 'When did it happen?'],
+                    ['key' => 'about', 'type' => 'select', 'label' => 'What is it about?', 'required' => true, 'choices' => ['A product', 'A service', 'A delivery', 'An invoice or payment', 'How we treated you', 'Something else']],
+                    ['key' => 'what', 'type' => 'textarea', 'label' => 'What went wrong?', 'required' => true, 'helper' => 'In your own words. Include anything you have already tried.'],
+                    ['key' => 'wants', 'type' => 'select', 'label' => 'What would you like us to do?', 'required' => true, 'choices' => ['Repair or redo it', 'Replace it', 'Refund me', 'Explain what happened', 'Something else']],
+                    ['key' => 'wants_other', 'type' => 'text', 'label' => 'Tell us what you would like',
+                        'visibility' => ['logic' => 'all', 'rules' => [['trigger_field_key' => 'wants', 'operator' => 'equals', 'value' => 'Something else']]]],
+                    ['key' => 'evidence', 'type' => 'file', 'label' => 'Photo or document', 'helper' => 'A photo of the problem, a slip or an email, if you have one.'],
+                    ['key' => 'contact', 'type' => 'radio', 'label' => 'How should we reply?', 'choices' => ['Email', 'Phone']],
+                    ['key' => 'consent', 'type' => 'consent', 'label' => 'I agree that you may use these details to look into and answer my complaint', 'required' => true],
+                ],
+            ],
+
+            'returns-refund-request' => [
+                'name' => 'Returns and refunds request',
+                'group' => 'Business',
+                'description' => 'The item, proof of purchase, why it is coming back and the remedy asked for, with the consumer\'s choice when goods are faulty.',
+                'settings' => ['confirmation_message' => 'Thank you. We have your return request and will tell you what happens next.'],
+                'standard' => [
+                    'version' => '1.0',
+                    'status' => 'published',
+                    'owner' => 'InfoDot library',
+                    'reviewed_on' => '2026-12-13',
+                    'review_due_on' => '2027-12-13',
+                    'jurisdiction' => 'ZA',
+                    'qa_status' => 'tested',
+                    'processes' => ['handling-returns-and-refunds'],
+                    'stages' => ['manage'],
+                    'notice' => 'A starting point, not legal advice.',
+                    'sample_data' => false,
+                ],
+                'fields' => [
+                    ['key' => 'name', 'type' => 'text', 'label' => 'Your name', 'required' => true],
+                    ['key' => 'email', 'type' => 'email', 'label' => 'Email address', 'required' => true],
+                    ['key' => 'phone', 'type' => 'phone', 'label' => 'Phone number'],
+                    ['key' => 'reference', 'type' => 'text', 'label' => 'Order or invoice number', 'required' => true],
+                    ['key' => 'bought', 'type' => 'date', 'label' => 'Date of purchase', 'required' => true],
+                    ['key' => 'item', 'type' => 'text', 'label' => 'Item being returned', 'required' => true],
+                    ['key' => 'proof', 'type' => 'file', 'label' => 'Proof of purchase', 'helper' => 'A slip, invoice or order email.'],
+                    ['key' => 'brk', 'type' => 'page_break', 'label' => 'Page break'],
+                    ['key' => 'reason', 'type' => 'select', 'label' => 'Why is it coming back?', 'required' => true, 'choices' => ['It is faulty or broken', 'It is not what was described or ordered', 'Bought online or by phone, and changed my mind', 'Changed my mind (bought in store)', 'Something else']],
+                    ['key' => 'fault', 'type' => 'textarea', 'label' => 'Describe the fault', 'required' => true,
+                        'visibility' => ['logic' => 'all', 'rules' => [['trigger_field_key' => 'reason', 'operator' => 'equals', 'value' => 'It is faulty or broken']]]],
+                    ['key' => 'remedy', 'type' => 'select', 'label' => 'What would you like?', 'required' => true, 'choices' => ['Repair', 'Replacement', 'Refund', 'Exchange for something else', 'Credit note']],
+                    ['key' => 'photo', 'type' => 'file', 'label' => 'Photo of the item', 'helper' => 'Helpful when it is damaged.'],
+                    ['key' => 'details', 'type' => 'textarea', 'label' => 'Anything else we should know?'],
+                    ['key' => 'consent', 'type' => 'consent', 'label' => 'I agree that you may use these details to handle my return', 'required' => true],
+                ],
+            ],
+
             'event-registration' => [
                 'name' => 'Event registration',
                 'group' => 'Business',
-                'description' => 'Who is coming, dietary needs, and a seat count that stops at the limit you set.',
+                'description' => 'Who is coming, how many seats each person needs, and dietary requirements.',
                 'settings' => [],
+                'standard' => [
+                    'version' => '1.0',
+                    'status' => 'published',
+                    'owner' => 'InfoDot library',
+                    'reviewed_on' => '2026-12-13',
+                    'review_due_on' => '2027-12-13',
+                    'jurisdiction' => 'any',
+                    'qa_status' => 'tested',
+                    'processes' => [],
+                    'stages' => [],
+                    'notice' => null,
+                    'sample_data' => false,
+                ],
                 'fields' => [
                     ['key' => 'name', 'type' => 'text', 'label' => 'Full name', 'required' => true],
                     ['key' => 'email', 'type' => 'email', 'label' => 'Email', 'required' => true],
