@@ -132,6 +132,8 @@ Route::middleware([
         ->whereNumber('template')->name('teams.forms.templates.company');
     Route::post('/teams/{team}/forms/templates/library/{slug}', [TemplatePreviewController::class, 'useLibrary'])
         ->where('slug', '[a-z0-9]+(?:-[a-z0-9]+)*')->middleware('throttle:20,1')->name('teams.forms.templates.library.use');
+    Route::post('/teams/{team}/forms/templates/library/{slug}/copy', [TemplatePreviewController::class, 'copyLibrary'])
+        ->where('slug', '[a-z0-9]+(?:-[a-z0-9]+)*')->middleware('throttle:20,1')->name('teams.forms.templates.library.copy');
     Route::post('/teams/{team}/forms/templates/company/{template}', [TemplatePreviewController::class, 'useCompany'])
         ->whereNumber('template')->middleware('throttle:20,1')->name('teams.forms.templates.company.use');
 

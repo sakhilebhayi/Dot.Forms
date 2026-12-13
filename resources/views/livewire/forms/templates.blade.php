@@ -26,7 +26,24 @@
         <section class="cb-sec" aria-labelledby="suggested-title">
             <div class="cb-sec__head"><h2 id="suggested-title">Suggested for your process step</h2></div>
             <div class="cb-register">
-                @include('livewire.forms.partials.template-row', ['slug' => $suggested, 'template' => $suggestedTemplate, 'key' => 'suggested'])
+                @include('livewire.forms.partials.template-row', ['slug' => $suggested, 'template' => $suggestedTemplate, 'key' => 'suggested', 'canEdit' => $canEdit])
+            </div>
+        </section>
+    @endif
+
+    @if ($forYou !== [])
+        <section class="cb-sec" aria-labelledby="for-you-title">
+            <div class="cb-sec__head"><h2 id="for-you-title">For your business</h2></div>
+            @php
+                $where = $team->name.' is in the '.$journey['stage_name'].' stage on InfoDot'
+                    .($journey['level'] && $journey['level_name'] ? ', level '.$journey['level'].': '.$journey['level_name'] : '').'.';
+                $about = Str::lcfirst(rtrim(\App\Services\InfoDot\CompanyJourney::STAGES[$journey['stage']], '.'));
+            @endphp
+            <p class="cb-tplwhy">{{ $where }} These templates are made for {{ $about }}.</p>
+            <div class="cb-register">
+                @foreach ($forYou as $slug => $template)
+                    @include('livewire.forms.partials.template-row', ['slug' => $slug, 'template' => $template, 'key' => 'foryou', 'canEdit' => $canEdit])
+                @endforeach
             </div>
         </section>
     @endif
@@ -37,9 +54,9 @@
             <div class="cb-register">
                 @foreach ($recent as $use)
                     @if ($use['template'])
-                        @include('livewire.forms.partials.template-row', ['slug' => $use['slug'], 'template' => $use['template'], 'key' => 'recent'])
+                        @include('livewire.forms.partials.template-row', ['slug' => $use['slug'], 'template' => $use['template'], 'key' => 'recent', 'canEdit' => $canEdit])
                     @else
-                        @include('livewire.forms.partials.team-template-row', ['template' => $use['company'], 'key' => 'recent'])
+                        @include('livewire.forms.partials.team-template-row', ['template' => $use['company'], 'key' => 'recent', 'canEdit' => $canEdit, 'editingId' => null])
                     @endif
                 @endforeach
             </div>
@@ -51,7 +68,7 @@
             <div class="cb-sec__head"><h2 id="own-title">{{ $team->name }}'s own templates</h2></div>
             <div class="cb-register">
                 @foreach ($teamTemplates as $template)
-                    @include('livewire.forms.partials.team-template-row', ['template' => $template, 'key' => 'tt', 'removable' => true])
+                    @include('livewire.forms.partials.team-template-row', ['template' => $template, 'key' => 'tt', 'removable' => true, 'canEdit' => $canEdit, 'editingId' => $editingId])
                 @endforeach
             </div>
         </section>
@@ -62,7 +79,7 @@
             <div class="cb-sec__head"><h2 id="group-{{ Str::slug($group) }}">{{ $group }}</h2></div>
             <div class="cb-register">
                 @foreach ($templates as $slug => $template)
-                    @include('livewire.forms.partials.template-row', ['slug' => $slug, 'template' => $template, 'key' => 'bt'])
+                    @include('livewire.forms.partials.template-row', ['slug' => $slug, 'template' => $template, 'key' => 'bt', 'canEdit' => $canEdit])
                 @endforeach
             </div>
         </section>

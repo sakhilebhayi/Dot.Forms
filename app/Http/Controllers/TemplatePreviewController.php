@@ -33,7 +33,10 @@ class TemplatePreviewController extends Controller
         Gate::authorize('view', $team);
         $found = FormTemplate::query()->where('team_id', $team->id)->findOrFail($template);
 
-        return $this->show($team, ['name' => $found->name, 'description' => $found->description, 'fields' => $found->payload['fields'] ?? [], 'standard' => []] + (array) $found->payload, $preview, ['company' => $found]);
+        $basedOn = is_array($found->payload['based_on'] ?? null) ? $found->payload['based_on'] : [];
+        $standard = array_filter(['jurisdiction' => $basedOn['jurisdiction'] ?? null, 'notice' => $basedOn['notice'] ?? null]);
+
+        return $this->show($team, ['name' => $found->name, 'description' => $found->description, 'standard' => $standard] + (array) $found->payload, $preview, ['company' => $found]);
     }
 
     /** "Start from it" on the preview of a built-in: a draft, opened in the press. Nothing is published. */
@@ -48,6 +51,18 @@ class TemplatePreviewController extends Controller
 
         return redirect()->route('teams.forms.builder', ['team' => $team, 'form' => $form])
             ->with('status', 'Drafted from the "'.$template['name'].'" template — set it, then publish.');
+    }
+
+    /** "Make it ours" on the preview of a built-in: the company's own copy (T5), then back to the templates page. */
+    public function copyLibrary(Request $request, Team $team, string $slug, FormTemplateService $templates): RedirectResponse
+    {
+        Gate::authorize('canEditForm', $team);
+        $copy = $templates->companyCopy($slug, $team, $request->user());
+        abort_if($copy === null, 404);
+
+        return redirect()->route('teams.forms.templates', $team)->with('status', $copy->wasRecentlyCreated
+            ? '"'.$copy->name.'" is now one of '.$team->name."'s templates. Rename it or describe it below; the official one stays as it is."
+            : '"'.$copy->name.'" is already one of '.$team->name."'s templates.");
     }
 
     /** "Start from it" on the preview of a company's own template. */
@@ -74,6 +89,7 @@ class TemplatePreviewController extends Controller
             'template' => $template,
             'fields' => $preview->fields($template),
             'canUse' => Gate::allows('canCreateForm', $team),
+            'canEdit' => Gate::allows('canEditForm', $team),
         ] + $which)->header('Cache-Control', 'private, no-store');
     }
 }

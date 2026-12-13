@@ -4,9 +4,11 @@ namespace App\Services;
 
 use App\Models\Form;
 use App\Models\FormField;
+use App\Models\FormTemplate;
 use App\Models\Team;
 use App\Models\User;
 use App\Support\FieldTypes;
+use App\Support\FormTemplates;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -118,6 +120,40 @@ class FormTemplateService
         }
 
         return $rows;
+    }
+
+    /**
+     * The company's own copy of an official template (T5): the payload as it is, marked with the template and version it
+     * came from. Pressing twice gives the same copy, not a second one. Null for a template that is not published.
+     */
+    public function companyCopy(string $slug, Team $team, User $user): ?FormTemplate
+    {
+        $official = FormTemplates::find($slug);
+        if ($official === null) {
+            return null;
+        }
+
+        $version = (string) ($official['standard']['version'] ?? '');
+        $existing = FormTemplate::query()->where('team_id', $team->id)->get()->first(fn (FormTemplate $template) => ($template->payload['based_on']['slug'] ?? null) === $slug
+            && ($template->payload['based_on']['version'] ?? null) === $version);
+
+        if ($existing !== null) {
+            return $existing;
+        }
+
+        $payload = $official;
+        unset($payload['standard'], $payload['group']);
+        // Where it applies and its notice travel with the copy, so the company's version still says them.
+        $payload['based_on'] = ['slug' => $slug, 'name' => $official['name'], 'version' => $version,
+            'jurisdiction' => $official['standard']['jurisdiction'] ?? null, 'notice' => $official['standard']['notice'] ?? null];
+
+        return FormTemplate::query()->create([
+            'team_id' => $team->id,
+            'name' => $official['name'],
+            'description' => $official['description'] ?? null,
+            'payload' => $payload,
+            'created_by' => $user->id,
+        ]);
     }
 
     /** A master serialised back into a payload, for saving as a team template. */
