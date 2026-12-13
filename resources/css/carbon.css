@@ -1168,3 +1168,6 @@ body.cb {
     .cb-tplrow__actions { justify-content: flex-start; }
     .cb-tplrow__actions .cb-btn { min-height: 40px; }
 }
+/* T5: where the next page of a multi-page form starts, in the preview. */
+.cb-preview__page { display: flex; align-items: center; gap: 10px; margin: 26px 0 18px; font: 600 11px var(--cb-mono); letter-spacing: .06em; text-transform: uppercase; color: var(--cbd-muted); }
+.cb-preview__page::before, .cb-preview__page::after { content: ''; flex: 1; border-top: 1px dashed var(--cbd-boxline); }

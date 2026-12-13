@@ -25,7 +25,7 @@ class TemplatePreview
 
     /**
      * @param  array<string, mixed>  $payload
-     * @return list<array{field: FormField, number: int|null, when: string|null}>
+     * @return list<array{field: FormField, number: int|null, page: int|null, when: string|null}>
      */
     public function fields(array $payload): array
     {
@@ -37,6 +37,7 @@ class TemplatePreview
 
         $shown = [];
         $number = 0;
+        $page = 1;
         foreach ($rows as $index => $row) {
             if ($row['type'] === 'hidden') {
                 continue; // carried with an answer, never seen by the person filling it in
@@ -45,9 +46,16 @@ class TemplatePreview
             $field = new FormField($row);
             $field->id = $index + 1;
 
+            if ($row['type'] === FieldTypes::PAGE_BREAK) {
+                $shown[] = ['field' => $field, 'number' => null, 'page' => ++$page, 'when' => null];
+
+                continue; // where the next page of the form starts
+            }
+
             $shown[] = [
                 'field' => $field,
                 'number' => FieldTypes::isDisplay($row['type']) ? null : ++$number,
+                'page' => null,
                 'when' => $this->when($row['options']['visibility'] ?? null, $labels),
             ];
         }

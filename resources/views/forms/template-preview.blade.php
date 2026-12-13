@@ -51,7 +51,9 @@
                 <legend class="cb-sr">The questions, switched off in this preview</legend>
                 @foreach ($fields as $item)
                     @php $field = $item['field']; @endphp
-                    @if ($item['number'] === null)
+                    @if ($item['page'] !== null)
+                        <p class="cb-preview__page"><span>Page {{ $item['page'] }}</span></p>
+                    @elseif ($item['number'] === null)
                         @include('livewire.forms.partials.element-display', ['field' => $field])
                     @else
                         <div class="cb-q">

@@ -8,6 +8,7 @@ use App\Models\FormTemplate;
 use App\Models\User;
 use App\Services\FormTemplateService;
 use App\Services\TemplatePreview;
+use App\Support\FieldTypes;
 use App\Support\FormTemplates;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -141,6 +142,35 @@ class TemplateDiscoveryTest extends TestCase
         session()->forget('status'); // the "Drafted from your …" note names it too
         $template->delete();
         Livewire::test(Templates::class, ['team' => $team])->assertSee('Recently used')->assertDontSee('Site visit');
+    }
+
+    public function test_every_published_template_previews(): void
+    {
+        $team = $this->owner->currentTeam;
+
+        foreach (array_keys(FormTemplates::published()) as $slug) {
+            $this->get(route('teams.forms.templates.library', [$team, $slug]))->assertOk();
+        }
+
+        // A two-page template shows where its second page starts, not a numbered "Page break" question.
+        $this->get(route('teams.forms.templates.library', [$team, 'job-application']))
+            ->assertSee('<span>Page 2</span>', false)->assertDontSee('Page break');
+    }
+
+    public function test_a_company_template_holding_every_field_type_previews(): void
+    {
+        $team = $this->owner->currentTeam;
+        $fields = array_map(fn (string $type) => ['key' => $type, 'type' => $type, 'label' => 'The '.$type.' field', 'choices' => ['One', 'Two']], FieldTypes::ALL);
+        $template = FormTemplate::query()->create(['team_id' => $team->id, 'name' => 'Everything', 'created_by' => $this->owner->id,
+            'payload' => ['name' => 'Everything', 'fields' => $fields]]);
+
+        $page = $this->get(route('teams.forms.templates.company', [$team, $template]))->assertOk();
+        foreach (FieldTypes::ALL as $type) {
+            if ($type !== 'hidden' && FieldTypes::collectsAnswer($type)) {
+                $page->assertSee('The '.$type.' field');
+            }
+        }
+        $page->assertDontSee('The hidden field');
     }
 
     public function test_the_preview_service_skips_hidden_fields_and_numbers_only_questions(): void
