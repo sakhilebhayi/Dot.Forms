@@ -20,6 +20,7 @@
                     <span>
                         <b>{{ $suggestedTemplate['name'] }}</b><br>
                         <span class="cb-dim">{{ $suggestedTemplate['description'] }}</span>
+                        @include('livewire.forms.partials.template-standard', ['standard' => $suggestedTemplate['standard'] ?? []])
                     </span>
                     <span class="cb-dim">{{ count($suggestedTemplate['fields']) }} {{ Str::plural('field', count($suggestedTemplate['fields'])) }}</span>
                     <span style="display:flex;justify-content:flex-end;">
@@ -60,6 +61,7 @@
                         <span>
                             <b>{{ $template['name'] }}</b><br>
                             <span class="cb-dim">{{ $template['description'] }}</span>
+                            @include('livewire.forms.partials.template-standard', ['standard' => $template['standard'] ?? []])
                         </span>
                         <span class="cb-dim">{{ count($template['fields']) }} {{ Str::plural('field', count($template['fields'])) }}</span>
                         <span style="display:flex;justify-content:flex-end;">

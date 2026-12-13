@@ -31,14 +31,14 @@ class Templates extends Component
         $this->team = $team;
 
         $slug = request()->query('template');
-        $this->suggested = is_string($slug) && isset(FormTemplates::all()[$slug]) ? $slug : null;
+        $this->suggested = is_string($slug) && FormTemplates::find($slug) !== null ? $slug : null;
     }
 
     public function useTemplate(string $slug): void
     {
         Gate::authorize('canCreateForm', $this->team);
 
-        $payload = FormTemplates::all()[$slug] ?? null;
+        $payload = FormTemplates::find($slug);
 
         abort_if($payload === null, 404);
 
@@ -79,8 +79,8 @@ class Templates extends Component
     public function render()
     {
         return view('livewire.forms.templates', [
-            'suggestedTemplate' => $this->suggested !== null ? FormTemplates::all()[$this->suggested] : null,
-            'builtIns' => collect(FormTemplates::all())->groupBy('group', preserveKeys: true),
+            'suggestedTemplate' => $this->suggested !== null ? FormTemplates::find($this->suggested) : null,
+            'builtIns' => collect(FormTemplates::published())->groupBy('group', preserveKeys: true),
             'teamTemplates' => FormTemplate::query()
                 ->where('team_id', $this->team->id)
                 ->orderBy('name')

@@ -58,7 +58,7 @@ class FormsWorkReceiver implements WorkReceiver
 
         $kind = $order->kind ?? self::BLANK;
         $title = Str::limit($order->title, 255, '');
-        $payload = $kind === self::BLANK ? ['name' => $title, 'fields' => []] : (FormTemplates::all()[$kind] ?? null);
+        $payload = $kind === self::BLANK ? ['name' => $title, 'fields' => []] : FormTemplates::find($kind);
 
         if ($payload === null) {
             throw new WorkRefused(WorkRefused::KIND_UNKNOWN);
