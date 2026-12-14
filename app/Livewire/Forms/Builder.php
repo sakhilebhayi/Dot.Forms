@@ -376,6 +376,14 @@ class Builder extends Component
             return;
         }
 
+        // Approval chains A4: a step with nobody on it (as a template suggests them) would hold every copy forever.
+        $blank = $this->form->approvalSteps()->get()->filter(fn ($step): bool => $step->approver_ids === [])->pluck('label');
+        if ($blank->isNotEmpty()) {
+            session()->flash('conflict', 'Choose who approves each step under Approval, then save the chain, before you publish. Still without anyone: '.$blank->join(', ', ' and ').'. Or remove the chain to keep the single approve or reject stamp.');
+
+            return;
+        }
+
         $close = $this->settings['close_at'] ?? null;
         if ($close !== null && $close !== '' && Carbon::parse($close)->isPast()) {
             session()->flash('conflict', 'The closing date has already passed, so the form would be closed the moment it opens. Change or clear the closing date first.');
