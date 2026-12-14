@@ -58,7 +58,8 @@ A form with no chain keeps today's single stamp exactly as it is. Nothing change
 
 ## 4. What people see
 
-- **In the builder, under Settings:** "Approval" with "No approval", "Single approval (as today)" or "Approval chain".
+- **In the builder, under Settings:** "Approval". With no steps, copies keep the single stamp. Adding steps makes a
+  chain (built in A1: there is no separate "no approval" switch, because the stamp is optional anyway).
   Chain steps are added in order, with a person picker that lists only team members. Steps move up and down with
   buttons, not dragging, so it works on a phone and with a keyboard.
 - **On the desk:** each copy shows its chain as a short row of steps ("Line manager ✓ · Finance, waiting"). The open

@@ -593,6 +593,8 @@
                 </div>
             </details>
 
+            <livewire:forms.approval-chain :team="$team" :form="$form" :key="'approval-chain-'.$form->id" />
+
             @php $isApprover = $this->form->isApprover(auth()->user()); @endphp
 
             <details>

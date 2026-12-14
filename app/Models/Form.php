@@ -175,6 +175,25 @@ class Form extends Model
     }
 
     /**
+     * The form's approval chain, in order. None means the single stamp, as before chains.
+     *
+     * @return HasMany<FormApprovalStep, $this>
+     */
+    public function approvalSteps(): HasMany
+    {
+        return $this->hasMany(FormApprovalStep::class)->orderBy('position');
+    }
+
+    /**
+     * Who may set the approval chain: the same people who may hand out form roles (the form's creator, the team owner
+     * or a form owner). An editor may not, or they could name themselves as the approver.
+     */
+    public function canManageApprovalChainBy(User $user): bool
+    {
+        return $this->isApprover($user);
+    }
+
+    /**
      * @return HasMany<FormUserRole, $this>
      */
     public function userRoles(): HasMany
