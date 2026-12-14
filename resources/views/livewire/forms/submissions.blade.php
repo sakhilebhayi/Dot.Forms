@@ -28,6 +28,7 @@
             <label class="cb-label" for="sub-status-filter">Show</label>
             <select id="sub-status-filter" class="cb-select" wire:model.live="statusFilter">
                 <option value="all">Every copy</option>
+                <option value="mine">Waiting for me</option>
                 @foreach (\App\Models\FormSubmission::STATUS_LABELS as $value => $label)
                     <option value="{{ $value }}">{{ $label }}</option>
                 @endforeach
@@ -94,7 +95,10 @@
                             @endif
                         </td>
                         <td class="cb-verdict" data-label="Verdict">
-                            @if ($submission->decision)
+                            @php $chain = $chains[$submission->id] ?? null; @endphp
+                            @if ($chain)
+                                @include('livewire.forms.partials.chain-row', ['chain' => $chain, 'submission' => $submission])
+                            @elseif ($submission->decision)
                                 <span class="cb-stamp @if ($submission->decision === 'approved') cb-stamp--ok @endif cb-stamp--landed" title="{{ $submission->decider?->name }} · {{ optional($submission->decided_at)?->format('j M Y, H:i') }}">{{ strtoupper($submission->decision) }}</span>
                                 @if ($canManage)
                                 <button type="button" class="cb-btn cb-btn--quiet cb-btn--sm" wire:click="decide({{ $submission->id }}, null)" aria-label="Lift the stamp on copy {{ $submission->id }}" title="Lift the stamp">↺</button>
@@ -132,6 +136,9 @@
 
         <x-slot name="content">
             @if ($activeSubmission)
+                @if ($activeChain)
+                    @include('livewire.forms.partials.chain-detail', ['chain' => $activeChain, 'copy' => $activeSubmission])
+                @else
                 <div style="display:flex;align-items:center;gap:10px;margin:0 0 14px;flex-wrap:wrap;">
                     @if ($activeSubmission->decision)
                         <span class="cb-stamp @if ($activeSubmission->decision === 'approved') cb-stamp--ok @endif cb-stamp--landed">{{ strtoupper($activeSubmission->decision) }}</span>
@@ -144,6 +151,7 @@
                         <button type="button" class="cb-btn cb-btn--sm" style="color:var(--cb-stamp-red);" wire:click="decide({{ $activeSubmission->id }}, 'rejected')">Reject this copy</button>
                     @endif
                 </div>
+                @endif
             @endif
             <div style="display:grid;gap:12px;">
                 @foreach ($activeRows as $row)

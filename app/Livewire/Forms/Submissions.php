@@ -7,13 +7,17 @@ use App\Models\Form;
 use App\Models\FormAuditEvent;
 use App\Models\FormExport;
 use App\Models\FormSubmission;
+use App\Models\SubmissionApproval;
 use App\Models\Team;
+use App\Models\User;
+use App\Services\ApprovalChainRunner;
 use App\Support\AnswerFormatter;
 use App\Support\AnswerSearch;
 use App\Support\FieldTypes;
 use App\Support\RespondentFiles;
 use App\Support\Retention;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
 use Livewire\Attributes\Layout;
@@ -60,6 +64,9 @@ class Submissions extends Component
 
     public string $noteDraft = '';
 
+    /** Approval chains A2: the reason typed before rejecting a step. */
+    public string $rejectReason = '';
+
     public function setStatus(int $submissionId, string $status): void
     {
         $this->authorizeManage();
@@ -84,6 +91,9 @@ class Submissions extends Component
     {
         $this->authorizeManage();
 
+        // A copy with an approval chain is decided step by step (approveStep, rejectStep), never by the single stamp.
+        abort_if(app(ApprovalChainRunner::class)->hasChain($this->form->submissions()->findOrFail($submissionId)), 403);
+
         if ($decision !== null && ! in_array($decision, FormSubmission::DECISIONS, true)) {
             return;
         }
@@ -99,6 +109,84 @@ class Submissions extends Component
         if ($this->activeSubmission?->id === $submissionId) {
             $this->activeSubmission->refresh();
         }
+    }
+
+    /** Approval chains A2: the open step's approver approves. Every rule is checked in ApprovalChainRunner. */
+    public function approveStep(int $submissionId): void
+    {
+        $this->authorizeView();
+
+        app(ApprovalChainRunner::class)->decide($this->form, $this->form->submissions()->findOrFail($submissionId), $this->user(), 'approved');
+        $this->afterChainChange($submissionId, 'Approved. The copy moves to the next step, or is stamped APPROVED if this was the last.');
+    }
+
+    public function rejectStep(int $submissionId): void
+    {
+        $this->authorizeView();
+
+        app(ApprovalChainRunner::class)->decide($this->form, $this->form->submissions()->findOrFail($submissionId), $this->user(), 'rejected', $this->rejectReason);
+        $this->rejectReason = '';
+        $this->afterChainChange($submissionId, 'Rejected. The chain stops here and the copy is stamped REJECTED.');
+    }
+
+    public function undoStep(int $submissionId): void
+    {
+        $this->authorizeView();
+
+        app(ApprovalChainRunner::class)->undo($this->form, $this->form->submissions()->findOrFail($submissionId), $this->user());
+        $this->afterChainChange($submissionId, 'Your decision is undone. The step is open again.');
+    }
+
+    /** @param list<int|string> $userIds */
+    public function replaceStepApprovers(int $submissionId, array $userIds): void
+    {
+        $this->authorizeView();
+
+        app(ApprovalChainRunner::class)->replaceApprovers($this->form, $this->form->submissions()->findOrFail($submissionId), $this->user(), $userIds);
+        $this->afterChainChange($submissionId, 'The open step has new approvers.');
+    }
+
+    /**
+     * What the desk shows for a copy's chain: its steps, the open one, and what this person may do. Null: no chain.
+     *
+     * @return array{steps: Collection<int, SubmissionApproval>, open: ?SubmissionApproval, canDecide: bool, canUndo: bool, waitsForApprover: bool, canReplace: bool}|null
+     */
+    private function chainView(FormSubmission $copy): ?array
+    {
+        $steps = $copy->approvals;
+        if ($steps->isEmpty()) {
+            return null;
+        }
+
+        $runner = app(ApprovalChainRunner::class);
+        $user = $this->user();
+        $open = $runner->openStep($copy, $steps);
+        $latest = $steps->whereNotNull('decision')->sortByDesc('position')->first();
+
+        return [
+            'steps' => $steps,
+            'open' => $open,
+            'canDecide' => $open !== null && $runner->canDecide($this->form, $copy, $user),
+            'canUndo' => $latest !== null && (int) $latest->decided_by === (int) $user->id,
+            'waitsForApprover' => $open !== null && $runner->waitsForApprover($this->form, $open),
+            'canReplace' => $open !== null && $this->form->canManageApprovalChainBy($user),
+        ];
+    }
+
+    private function afterChainChange(int $submissionId, string $message): void
+    {
+        if ($this->activeSubmission?->id === $submissionId) {
+            $this->activeSubmission->refresh();
+        }
+        session()->flash('status', $message);
+    }
+
+    private function user(): User
+    {
+        $user = Auth::user();
+        abort_unless($user instanceof User, 403);
+
+        return $user;
     }
 
     public function assign(int $submissionId, ?int $userId): void
@@ -396,9 +484,10 @@ class Submissions extends Component
     {
         return $this->form
             ->submissions()
-            ->with('assignee', 'decider')
+            ->with('assignee', 'decider', 'approvals')
             ->when($this->search !== '', fn ($query) => AnswerSearch::apply($query, $this->search))
-            ->when($this->statusFilter !== 'all', fn ($query) => $query->where('status', $this->statusFilter))
+            ->when($this->statusFilter === 'mine', fn ($query) => app(ApprovalChainRunner::class)->scopeWaitingFor($query, $this->user()))
+            ->when(! in_array($this->statusFilter, ['all', 'mine'], true), fn ($query) => $query->where('status', $this->statusFilter))
             ->latest('submitted_at')
             ->paginate(15);
     }
@@ -407,8 +496,12 @@ class Submissions extends Component
     {
         $fields = $this->collectableFields();
 
+        $submissions = $this->submissions();
+
         return view('livewire.forms.submissions', [
-            'submissions' => $this->submissions(),
+            'submissions' => $submissions,
+            'chains' => collect($submissions->items())->mapWithKeys(fn (FormSubmission $copy): array => [$copy->id => $this->chainView($copy)])->all(),
+            'activeChain' => $this->activeSubmission ? $this->chainView($this->activeSubmission->load('approvals')) : null,
             'fields' => $fields,
             'shownFields' => $fields->whereIn('id', $this->selectedFieldIds)->values(),
             'assignees' => $this->assignees(),

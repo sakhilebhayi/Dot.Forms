@@ -1196,3 +1196,23 @@ body.cb {
     .ac-step__tools .cb-btn, .ac-actions .cb-btn { height: 44px; }
     .ac-person__x { width: 44px; height: 44px; }
 }
+
+/* Approval chains A2: the chain on the desk. Dots for the steps, the open step named beside them. */
+.ac-row { display: inline-flex; align-items: center; gap: 8px; margin-right: 6px; vertical-align: middle; }
+.ac-row__steps { display: inline-flex; gap: 4px; }
+.ac-dot { width: 9px; height: 9px; border-radius: 50%; border: 1.5px solid var(--cb-boxline); background: transparent; }
+.ac-dot--done { background: var(--cb-stamp-green); border-color: var(--cb-stamp-green); }
+.ac-dot--open { border-color: var(--cb-carbon); background: var(--cb-carbon-wash); }
+.ac-row__label { font-size: 12.5px; color: var(--cb-muted); }
+.ac-detail { margin: 0 0 16px; padding: 0 0 14px; border-bottom: 1px solid var(--cb-rule); }
+.ac-trail { list-style: none; margin: 0 0 10px; padding: 0; }
+.ac-trail__step { display: grid; grid-template-columns: 1.6em minmax(0, 1fr); gap: 8px; padding: 8px 0; border-top: 1px dotted var(--cb-boxline); }
+.ac-trail__step:first-child { border-top: 0; }
+.ac-trail__step--open .ac-trail__label { color: var(--cb-carbon-ink); }
+.ac-trail__label { margin: 0; font-weight: 600; font-size: 13.5px; color: var(--cb-ink); }
+.ac-trail__reason { margin: 4px 0 0; font-size: 13px; color: var(--cb-ink); overflow-wrap: anywhere; }
+.ac-decide { display: grid; justify-items: start; gap: 4px; }
+.ac-decide .cb-textarea { width: 100%; }
+@media (pointer: coarse) {
+    .ac-decide .cb-btn, .cb-verdict .cb-btn, .ac-detail .cb-btn { height: 44px; }
+}
