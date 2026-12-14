@@ -150,7 +150,7 @@ class Submissions extends Component
     /**
      * What the desk shows for a copy's chain: its steps, the open one, and what this person may do. Null: no chain.
      *
-     * @return array{steps: Collection<int, SubmissionApproval>, open: ?SubmissionApproval, canDecide: bool, canUndo: bool, waitsForApprover: bool, canReplace: bool}|null
+     * @return array{steps: Collection<int, SubmissionApproval>, open: ?SubmissionApproval, canDecide: bool, canUndo: bool, waitsForApprover: bool, canReplace: bool, replaceBlocked: list<int>}|null
      */
     private function chainView(FormSubmission $copy): ?array
     {
@@ -171,6 +171,10 @@ class Submissions extends Component
             'canUndo' => $latest !== null && (int) $latest->decided_by === (int) $user->id,
             'waitsForApprover' => $open !== null && $runner->waitsForApprover($this->form, $open),
             'canReplace' => $open !== null && $this->form->canManageApprovalChainBy($user),
+            // People the runner would refuse for the open step: anyone on or deciding another step, and the sender (A5 walk).
+            'replaceBlocked' => $open === null ? [] : $steps->where('position', '!=', $open->position)
+                ->flatMap(fn (SubmissionApproval $s): array => array_merge(array_map('intval', $s->approver_ids), $s->decided_by ? [(int) $s->decided_by] : []))
+                ->push((int) $copy->user_id)->filter()->unique()->values()->all(),
         ];
     }
 

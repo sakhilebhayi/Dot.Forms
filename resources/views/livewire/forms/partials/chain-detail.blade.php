@@ -53,9 +53,11 @@
             <select id="ac-replace" class="cb-select" wire:change="replaceStepApprovers({{ $copy->id }}, [$event.target.value])">
                 <option value="">Choose someone on the team</option>
                 @foreach ($assignees as $id => $name)
+                    @continue(in_array((int) $id, $chain['replaceBlocked'], true))
                     <option value="{{ $id }}">{{ $name }}</option>
                 @endforeach
             </select>
+            <p class="cb-hint" style="margin:4px 0 0;">People on another step of this copy aren't listed: a person approves one step only.</p>
             @error('replaceApprovers')<p class="cb-error" role="alert">{{ $message }}</p>@enderror
         @endif
     @endif
