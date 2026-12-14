@@ -5,7 +5,7 @@
         </x-slot>
 
         <h1 style="font-family: var(--dot-font-sans); font-size: 1.6rem; font-weight: 600; color: #221b12; margin: 0 0 6px;">Create your account</h1>
-        <p style="font-size: 14px; color: #5b5240; margin: 0 0 28px;">Free forever on the starter plan. No card needed.</p>
+        <p style="font-size: 14px; color: #5b5240; margin: 0 0 28px;">Set up your account to start building forms.</p>
 
         <x-validation-errors class="mb-4" />
 

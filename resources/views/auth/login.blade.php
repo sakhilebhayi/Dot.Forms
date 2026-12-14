@@ -55,7 +55,7 @@
         @if (Route::has('register'))
             <p style="margin-top: 24px; text-align: center; font-size: 13px; color: #5b5240;">
                 No account yet?
-                <a href="{{ route('register') }}" style="color: #d2232a; font-weight: 600; text-decoration: none;">Create one free</a>
+                <a href="{{ route('register') }}" style="color: #d2232a; font-weight: 600; text-decoration: none;">Create one</a>
             </p>
         @endif
     </x-authentication-card>
