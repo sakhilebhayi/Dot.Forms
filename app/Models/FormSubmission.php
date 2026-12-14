@@ -7,6 +7,7 @@ use App\Support\RespondentFiles;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
 
 /**
@@ -92,6 +93,16 @@ class FormSubmission extends Model
     public function assignee(): BelongsTo
     {
         return $this->belongsTo(User::class, 'assigned_to');
+    }
+
+    /**
+     * The approval chain this copy came in under, in order (approval chains A2). Empty: the single stamp.
+     *
+     * @return HasMany<SubmissionApproval, $this>
+     */
+    public function approvals(): HasMany
+    {
+        return $this->hasMany(SubmissionApproval::class)->orderBy('position');
     }
 
     /** @return BelongsTo<User, $this> */

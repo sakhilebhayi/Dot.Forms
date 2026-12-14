@@ -6,6 +6,7 @@ use App\Models\Form;
 use App\Models\FormField;
 use App\Models\FormSubmission;
 use App\Notifications\NewFormSubmissionNotification;
+use App\Services\ApprovalChainRunner;
 use App\Services\FormFieldVisibilityEvaluator;
 use App\Services\FormSubmissionIntegrationDispatcher;
 use App\Services\PublicFormCache;
@@ -402,7 +403,11 @@ class PublicView extends Component
                     return null;
                 }
 
-                return FormSubmission::query()->create($attributes);
+                $copy = FormSubmission::query()->create($attributes);
+                // Approval chains A2: the copy takes the form's chain as it stands now.
+                app(ApprovalChainRunner::class)->start($copy);
+
+                return $copy;
             });
         } catch (UniqueConstraintViolationException) {
             $existing = $this->form->submissions()->where('client_token', $attributes['client_token'])->first();
