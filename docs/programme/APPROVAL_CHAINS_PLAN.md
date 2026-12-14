@@ -92,6 +92,11 @@ another Dot deploy. There is one migration, in A1, which only adds tables.
 
 ## 7. Decisions for the owner
 
+**Decided 2026-12-14:** the owner approved the plan with all five recommendations (named people only; a rejection
+ends the chain; the outcome email is off by default and turned on per form; HR and Finance keep their own approvals;
+no self-approval and one person per step, always on). A1 started.
+
+
 1. **Who can be an approver:** named people only (recommended), or also "anyone with a team role", such as admin?
    Named people are clearer, and a role could change who approves without anyone noticing.
 2. **A rejection:** ends the chain (recommended), or sends the copy back one step?
