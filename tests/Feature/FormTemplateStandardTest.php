@@ -116,6 +116,75 @@ class FormTemplateStandardTest extends TestCase
         $this->assertSame(2, FormSubmission::query()->count());
     }
 
+    public function test_the_event_registration_form_takes_one_to_ten_seats_and_nothing_else(): void
+    {
+        $form = $this->draftFrom('event-registration');
+        $fields = $form->fields()->orderBy('order')->get()->keyBy('label');
+        $seats = 'answers.'.$fields['Seats needed']->id;
+
+        $fill = fn () => Livewire::test(PublicView::class, ['slug' => $form->slug])
+            ->set('answers.'.$fields['Full name']->id, 'Ayanda')
+            ->set('answers.'.$fields['Email']->id, 'ayanda@example.com');
+
+        foreach (['0', '-3', '500', '2.5'] as $wrong) {
+            $fill()->set($seats, $wrong)->call('submit')->assertHasErrors([$seats]);
+        }
+        $fill()->set($seats, '4')->call('submit')->assertHasNoErrors();
+
+        $this->assertSame(1, FormSubmission::query()->count());
+    }
+
+    public function test_the_order_form_asks_for_an_address_only_for_a_delivery(): void
+    {
+        $form = $this->draftFrom('order-form');
+        $fields = $form->fields()->orderBy('order')->get()->keyBy('label');
+        $handover = 'answers.'.$fields['Delivery or collection?']->id;
+        $address = 'answers.'.$fields['Delivery address']->id;
+
+        $fill = fn () => Livewire::test(PublicView::class, ['slug' => $form->slug])
+            ->set('answers.'.$fields['Your name']->id, 'Sipho')
+            ->set('answers.'.$fields['Email address']->id, 'sipho@example.com')
+            ->set('answers.'.$fields['Phone number']->id, '082 555 0101')
+            ->set('answers.'.$fields['What would you like to order?']->id, "3 x 5 litre white paint\n2 x roller")
+            ->set('answers.'.$fields['How would you like to pay?']->id, 'EFT before delivery or collection')
+            ->set('answers.'.$fields['I agree that you may use these details to process and deliver my order']->id, true);
+
+        $fill()->set($handover, 'Deliver it to me')->call('submit')->assertHasErrors([$address.'.street']);
+        $fill()->set($handover, 'Deliver it to me')->set($address, ['street' => '12 Main Road', 'city' => 'Polokwane', 'province' => 'Limpopo', 'code' => '0699'])
+            ->call('submit')->assertHasNoErrors();
+        $fill()->set($handover, 'I will collect it')->call('submit')->assertHasNoErrors();
+        $fill()->set($handover, 'I will collect it')->set('answers.'.$fields['How would you like to pay?']->id, 'Bitcoin')->call('submit')
+            ->assertHasErrors(['answers.'.$fields['How would you like to pay?']->id]);
+
+        $this->assertSame(2, FormSubmission::query()->count());
+    }
+
+    public function test_the_business_registration_form_asks_for_the_vat_number_only_from_a_vat_vendor(): void
+    {
+        $form = $this->draftFrom('business-registration-details');
+        $fields = $form->fields()->orderBy('order')->get()->keyBy('label');
+        $vatreg = 'answers.'.$fields['Is the business registered for VAT?']->id;
+        $vat = 'answers.'.$fields['VAT number']->id;
+
+        $fill = fn () => Livewire::test(PublicView::class, ['slug' => $form->slug])
+            ->set('answers.'.$fields['Registered name']->id, 'Mokoena Hardware (Pty) Ltd')
+            ->set('answers.'.$fields['Type of business']->id, 'Private company (Pty) Ltd')
+            ->set('answers.'.$fields['CIPC registration number']->id, '2019/123456/07')
+            ->set('answers.'.$fields['Physical address']->id, ['street' => '4 Station Street', 'city' => 'Mbombela', 'province' => 'Mpumalanga', 'code' => '1200'])
+            ->set('answers.'.$fields['Main contact person']->id, 'Lerato Mokoena')
+            ->set('answers.'.$fields['Email address']->id, 'lerato@example.com')
+            ->set('answers.'.$fields['Phone number']->id, '013 555 0199')
+            ->set('answers.'.$fields['I confirm these details are correct and agree that you may use them to open and run our account']->id, true);
+
+        $fill()->set($vatreg, 'Yes')->call('submit')->assertHasErrors([$vat]);
+        $fill()->set($vatreg, 'Yes')->set($vat, '4123456789')->call('submit')->assertHasNoErrors();
+        $fill()->set($vatreg, 'No')->call('submit')->assertHasNoErrors();
+
+        $this->assertSame(2, FormSubmission::query()->count());
+        $this->assertSame('ZA', FormTemplates::find('business-registration-details')['standard']['jurisdiction']);
+        $this->assertSame(['taking-and-fulfilling-a-customer-order'], FormTemplates::find('order-form')['standard']['processes']);
+    }
+
     private function draftFrom(string $slug): Form
     {
         $owner = User::factory()->withPersonalTeam()->create();
