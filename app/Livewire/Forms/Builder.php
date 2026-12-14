@@ -653,7 +653,7 @@ class Builder extends Component
             'fields.*.helper_text' => ['nullable', 'string', 'max:500'],
             'fields.*.conditional_logic' => ['nullable', 'string', 'max:1000'],
             'fields.*.visibility_rule.trigger_field_key' => ['nullable', 'string'],
-            'fields.*.visibility_rule.operator' => ['nullable', 'in:equals,not_equals,contains'],
+            'fields.*.visibility_rule.operator' => ['nullable', 'in:'.implode(',', FormFieldVisibilityEvaluator::OPERATORS)],
             'fields.*.visibility_rule.value' => ['nullable', 'string', 'max:255'],
             'fields.*.visibility.logic' => ['nullable', 'in:all,any'],
             'fields.*.visibility.rules' => ['nullable', 'array', 'max:10'],
