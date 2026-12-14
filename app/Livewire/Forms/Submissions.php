@@ -60,6 +60,7 @@ class Submissions extends Component
     public ?FormSubmission $activeSubmission = null;
 
     /** The desk (R-30 Phase 4): filter by working state; edit note on the open copy. */
+    #[Url(as: 'show', except: 'all')]
     public string $statusFilter = 'all';
 
     public string $noteDraft = '';
