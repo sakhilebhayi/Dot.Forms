@@ -18,6 +18,12 @@
             @if (! empty($template['description']))
                 <p class="cb-sub">{{ $template['description'] }}</p>
             @endif
+            @php
+                $suggested = \App\Services\FormTemplateService::approvalStepLabels($template);
+            @endphp
+            @if ($suggested !== [])
+                <p class="cb-hint" style="margin:6px 0 0;">Suggests approval in {{ count($suggested) }} {{ count($suggested) === 1 ? 'step' : 'steps' }}: {{ implode(', then ', $suggested) }}. You choose the people after you start from it.</p>
+            @endif
         </div>
         <a href="{{ route('teams.forms.templates', $team) }}" class="cb-btn cb-btn--quiet">← All templates</a>
         @if ($canUse)

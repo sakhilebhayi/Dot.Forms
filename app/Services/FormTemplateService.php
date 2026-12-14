@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Form;
+use App\Models\FormApprovalStep;
 use App\Models\FormField;
 use App\Models\FormTemplate;
 use App\Models\Team;
@@ -37,6 +38,12 @@ class FormTemplateService
 
             foreach ($this->fieldRows($payload) as $row) {
                 $form->fields()->create($row);
+            }
+
+            // Approval chains A4: a template's suggested steps, by label only. People never travel in a template, so each
+            // step starts blank; the builder asks for them and publishing waits until every step names someone.
+            foreach (self::approvalStepLabels($payload) as $i => $label) {
+                $form->approvalSteps()->create(['position' => $i + 1, 'label' => $label, 'approver_ids' => []]);
             }
 
             return $form;
@@ -156,6 +163,27 @@ class FormTemplateService
         ]);
     }
 
+    /**
+     * The step labels a payload suggests: plain strings (or arrays with a label, whose other keys are ignored), trimmed to
+     * 60 characters, blanks dropped, at most FormApprovalStep::MAX_STEPS.
+     *
+     * @param  array<string, mixed>  $payload
+     * @return list<string>
+     */
+    public static function approvalStepLabels(array $payload): array
+    {
+        $labels = [];
+        foreach ((array) ($payload['approval_steps'] ?? []) as $step) {
+            $label = is_array($step) ? ($step['label'] ?? '') : $step;
+            $label = is_string($label) ? mb_substr(trim($label), 0, 60) : '';
+            if ($label !== '') {
+                $labels[] = $label;
+            }
+        }
+
+        return array_slice($labels, 0, FormApprovalStep::MAX_STEPS);
+    }
+
     /** A master serialised back into a payload, for saving as a team template. */
     public function payloadFromForm(Form $form): array
     {
@@ -169,6 +197,8 @@ class FormTemplateService
                     'open_at', 'close_at', 'limit_responses', 'quiz_answer_key',
                 ])
                 ->all(),
+            // Approval chains A4: the step labels travel, the people never do.
+            'approval_steps' => $form->approvalSteps()->pluck('label')->all(),
             'fields' => $form->fields()->orderBy('order')->get()->map(function (FormField $field): array {
                 $visibility = $field->options['visibility'] ?? null;
 

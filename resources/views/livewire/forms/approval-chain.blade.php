@@ -12,6 +12,10 @@
             <p class="cb-hint" style="margin:0 0 10px;">Copies are approved step by step, in this order. Where a step names several people, any one of them may decide it. A rejection at any step stops the chain. Changes apply to copies that come in from now on.</p>
         @endif
 
+        @if (collect($steps)->contains(fn ($step) => ($step['approver_ids'] ?? []) === []))
+            <p class="cb-hint" role="status" style="color:var(--cb-ink);margin:0 0 10px;">Choose who approves each step, then save the chain. The form can't be published until every step names someone, or until you remove the chain.</p>
+        @endif
+
         @error('steps')<p class="cb-error" role="alert">{{ $message }}</p>@enderror
 
         @if ($steps !== [])

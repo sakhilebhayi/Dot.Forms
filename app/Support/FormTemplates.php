@@ -84,6 +84,8 @@ class FormTemplates
                     'notice' => 'A starting point, not legal advice.',
                     'sample_data' => false,
                 ],
+                // Approval chains A4: suggested steps, people left blank (a template can't know them).
+                'approval_steps' => ['Line manager', 'Owner'],
                 'fields' => [
                     ['key' => 'name', 'type' => 'text', 'label' => 'Employee full name', 'required' => true],
                     ['key' => 'number', 'type' => 'text', 'label' => 'Employee number', 'placeholder' => 'As on your payslip'],
@@ -240,6 +242,8 @@ class FormTemplates
                     'notice' => null,
                     'sample_data' => false,
                 ],
+                // Approval chains A4: suggested steps, people left blank (a template can't know them).
+                'approval_steps' => ['Line manager', 'Finance'],
                 'fields' => [
                     ['key' => 'name', 'type' => 'text', 'label' => 'Claimant', 'required' => true],
                     ['key' => 'date', 'type' => 'date', 'label' => 'Date of expense', 'required' => true],
@@ -269,6 +273,8 @@ class FormTemplates
                     'notice' => null,
                     'sample_data' => false,
                 ],
+                // Approval chains A4: suggested steps, people left blank (a template can't know them).
+                'approval_steps' => ['Line manager', 'Finance'],
                 'fields' => [
                     ['key' => 'requester', 'type' => 'text', 'label' => 'Requested by', 'required' => true],
                     ['key' => 'item', 'type' => 'text', 'label' => 'Item or service', 'required' => true],
