@@ -277,4 +277,18 @@ class ApprovalChainDeskTest extends TestCase
             ->call('save')
             ->assertHasErrors(['steps.0.approver_ids']);
     }
+
+    public function test_the_replace_picker_leaves_out_people_already_on_another_step(): void
+    {
+        $copy = $this->copy();
+        $this->owner->currentTeam->users()->detach($this->manager->id);
+
+        $html = $this->desk($this->owner)->call('viewSubmission', $copy->id)->html();
+        preg_match('/<select id="ac-replace".*?<\/select>/s', $html, $picker);
+
+        $this->assertNotEmpty($picker);
+        $this->assertStringNotContainsString('value="'.$this->finance->id.'"', $picker[0]);
+        $this->assertStringNotContainsString('value="'.$this->deputy->id.'"', $picker[0]);
+        $this->assertStringContainsString('value="'.$this->owner->id.'"', $picker[0]);
+    }
 }
