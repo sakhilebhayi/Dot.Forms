@@ -514,7 +514,7 @@ class Builder extends Component
             $this->form->update([
                 'title' => $version->title,
                 'description' => $version->description,
-                'settings' => $version->settings,
+                'settings' => array_merge((array) $version->settings, ['approval_outcome_email' => $this->storedApprovalOutcomeEmail()]),
                 'current_version' => $version->version_number,
             ]);
 
@@ -715,6 +715,8 @@ class Builder extends Component
                         : data_get($this->form->settings, 'access_password_hash')),
                 'allow_embed' => (bool) ($validated['settings']['allow_embed'] ?? false),
                 'crm_provider' => $validated['settings']['crm_provider'] ?? 'none',
+                // Approval chains A3: set only in the Approval section, so kept from the database as it stands now.
+                'approval_outcome_email' => $this->storedApprovalOutcomeEmail(),
             ],
         ];
 
@@ -1137,6 +1139,12 @@ class Builder extends Component
             // Only a web address goes in a link; anything else is left out rather than shown.
             'processStepLink' => is_string($step?->link) && preg_match('#^https?://#i', $step->link) === 1 ? $step->link : null,
         ]);
+    }
+
+    /** The approval outcome switch as stored now: the Approval section owns it, the builder only carries it over. */
+    private function storedApprovalOutcomeEmail(): bool
+    {
+        return (bool) data_get(Form::withoutTeamScope()->whereKey($this->form->getKey())->first()?->settings, 'approval_outcome_email', false);
     }
 
     protected function sanitizeCustomCss(string $css): string

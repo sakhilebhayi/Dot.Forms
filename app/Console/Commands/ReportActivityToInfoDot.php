@@ -3,9 +3,11 @@
 namespace App\Console\Commands;
 
 use App\Models\Form;
+use App\Models\FormApprovalStep;
 use App\Models\FormSubmission;
 use App\Models\Team;
 use App\Models\User;
+use App\Services\ApprovalChainRunner;
 use Carbon\CarbonImmutable;
 use Dot\Connect\Hub\Hub;
 use Dot\Connect\Support\Connect;
@@ -80,15 +82,24 @@ class ReportActivityToInfoDot extends Command
         $review = $this->submissions($team)->where('status', 'in_review')->count();
         $week = $this->submissions($team)->where(fn (Builder $q) => $q->where('submitted_at', '>=', now()->subDays(7))
             ->orWhere(fn (Builder $w) => $w->whereNull('submitted_at')->where('created_at', '>=', now()->subDays(7))))->count();
+        // Approval chains A3: a fifth figure, only for a company that uses a chain on any form, so other cards stay as they were.
+        $chains = FormApprovalStep::query()->whereIn('form_id', Form::query()->where('team_id', $team->id)->select('id'))->exists();
+        $approval = $chains ? $this->submissions($team)->whereNull('decision')->whereHas('approvals')->count() : null;
         $live = Form::query()->where('team_id', $team->id)->where('is_published', true)->whereNull('archived_at')->count();
         $url = route('dashboard');
 
-        return [
+        $figures = [
             ['label' => 'New submissions', 'count' => $new, 'tone' => $new > 0 ? 'attention' : 'normal', 'url' => $url],
             ['label' => 'In review', 'count' => $review, 'tone' => $review > 0 ? 'warning' : 'normal', 'url' => $url],
             ['label' => 'Sent in this week', 'count' => $week, 'tone' => $week > 0 ? 'good' : 'normal', 'url' => $url],
             ['label' => 'Live forms', 'count' => $live, 'tone' => 'normal', 'url' => $url],
         ];
+
+        if ($approval !== null) {
+            $figures[] = ['label' => 'Waiting for approval', 'count' => $approval, 'tone' => $approval > 0 ? 'warning' : 'normal', 'url' => $url];
+        }
+
+        return $figures;
     }
 
     /** @return list<array<string, string>> */
@@ -121,7 +132,23 @@ class ReportActivityToInfoDot extends Command
                     'Oldest from '.$oldest->format('j M'), 'review', $this->desk($team, $form), $oldest, 'high', $people->get((int) $row->assigned_to));
             });
 
-        return $new->concat($assigned)->sortBy([['priority', 'asc'], ['at', 'asc']])->take(self::LIMIT)
+        // Approval chains A3: one item per person with copies at their step, per form ("2 copies wait for your approval").
+        $runner = app(ApprovalChainRunner::class);
+        $awaiting = [];
+        foreach ($people as $person) {
+            $rows = $runner->scopeWaitingFor($this->submissions($team), $person)
+                ->selectRaw('form_id, count(*) as waiting, min(coalesce(submitted_at, created_at)) as oldest')
+                ->groupBy('form_id')->get();
+            foreach ($rows as $row) {
+                $form = $forms->get($row->form_id);
+                $n = (int) $row->getAttribute('waiting');
+                $oldest = CarbonImmutable::parse((string) $row->getAttribute('oldest'));
+                $awaiting[] = $this->item('approval-'.$form->id.'-'.$person->id, $n.' '.str('copy')->plural($n).' '.($n === 1 ? 'waits' : 'wait').' for your approval: '.$form->title,
+                    'Oldest from '.$oldest->format('j M'), 'review', route('teams.forms.submissions', [$team, $form, 'show' => 'mine']), $oldest, 'high', $person);
+            }
+        }
+
+        return $new->concat($assigned)->concat($awaiting)->sortBy([['priority', 'asc'], ['at', 'asc']])->take(self::LIMIT)
             ->map(fn (array $item) => array_filter($item, fn ($v) => $v !== null))->values()->all();
     }
 

@@ -38,6 +38,9 @@ class ApprovalChain extends Component
      */
     public array $steps = [];
 
+    /** A3: email the person who sent a copy in when its chain ends (decision 3: off unless the form turns it on). */
+    public bool $tellSender = false;
+
     public function mount(Team $team, Form $form): void
     {
         $this->team = $team;
@@ -47,6 +50,7 @@ class ApprovalChain extends Component
         $this->steps = $form->approvalSteps()->get()
             ->map(fn (FormApprovalStep $step): array => ['label' => $step->label, 'approver_ids' => array_map('intval', $step->approver_ids)])
             ->values()->all();
+        $this->tellSender = (bool) data_get($form->settings, 'approval_outcome_email', false);
     }
 
     /**
@@ -127,6 +131,12 @@ class ApprovalChain extends Component
         $this->validateChain();
 
         DB::transaction(function (): void {
+            // Read the settings fresh, so this never writes back a stale copy of what the builder saved meanwhile.
+            $form = Form::withoutTeamScope()->whereKey($this->form->id)->lockForUpdate()->firstOrFail();
+            $settings = (array) $form->settings;
+            $settings['approval_outcome_email'] = $this->steps !== [] && $this->tellSender;
+            $form->forceFill(['settings' => $settings])->save();
+
             $this->form->approvalSteps()->delete();
             foreach ($this->steps as $i => $step) {
                 $this->form->approvalSteps()->create(['position' => $i + 1, 'label' => $step['label'], 'approver_ids' => $step['approver_ids']]);
@@ -141,6 +151,7 @@ class ApprovalChain extends Component
         }
 
         FormAuditEvent::record((int) $this->team->id, (int) $this->form->id, 'approval.chain_saved', [
+            'outcome_email' => $this->tellSender,
             'steps' => array_map(fn (array $step): array => ['label' => $step['label'], 'approver_ids' => $step['approver_ids']], $this->steps),
         ]);
 

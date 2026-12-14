@@ -43,6 +43,14 @@
                         @if ($mine > 0)
                             <b>{{ $mine }}</b> {{ $mine === 1 ? 'is' : 'are' }} assigned to you.
                         @endif
+                        @php $awaiting = $copies['awaitingMe'] ?? ['count' => 0, 'formId' => null]; @endphp
+                        @if ($awaiting['count'] > 0)
+                            @if ($awaiting['formId'])
+                                <a href="{{ route('teams.forms.submissions', ['team' => $team, 'form' => $awaiting['formId'], 'show' => 'mine']) }}"><b>{{ $awaiting['count'] }}</b> {{ $awaiting['count'] === 1 ? 'waits' : 'wait' }} for your approval.</a>
+                            @else
+                                <b>{{ $awaiting['count'] }}</b> {{ $awaiting['count'] === 1 ? 'waits' : 'wait' }} for your approval: open a form's copies and choose "Waiting for me".
+                            @endif
+                        @endif
                         {{ $published }} {{ Str::plural('form', $published) }} in use, and {{ $copiesThisWeek }} {{ Str::plural('copy', $copiesThisWeek) }} came in over the last 7 days.
                     </p>
                 @else

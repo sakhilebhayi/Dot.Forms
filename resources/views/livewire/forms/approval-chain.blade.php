@@ -69,6 +69,14 @@
             </ol>
         @endif
 
+        @if ($steps !== [])
+            <label class="cb-check" style="margin:12px 0 0;">
+                <input type="checkbox" wire:model="tellSender" @disabled(! $canChange) />
+                <span>Email the person who sent a copy in when it is approved or rejected</span>
+            </label>
+            <p class="cb-hint" style="margin:4px 0 0;">Goes to their account's address, or the first email answer on the copy. It waits {{ \App\Notifications\ApprovalOutcomeNotification::UNDO_WINDOW_MINUTES }} minutes, so an undo stops it. A rejection's reason is included; the answers never are.</p>
+        @endif
+
         @if ($canChange)
             <div class="ac-actions">
                 @if (count($steps) < $maxSteps)

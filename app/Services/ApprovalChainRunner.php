@@ -8,10 +8,13 @@ use App\Models\FormAuditEvent;
 use App\Models\FormSubmission;
 use App\Models\SubmissionApproval;
 use App\Models\User;
+use App\Notifications\ApprovalOutcomeNotification;
+use App\Notifications\ApprovalStepOpenedNotification;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -141,6 +144,9 @@ final class ApprovalChainRunner
             $last = (int) $steps->max('position') === (int) $open->position;
             if ($decision === 'rejected' || $last) {
                 $locked->forceFill(['decision' => $decision, 'decided_by' => $user->id, 'decided_at' => now()])->save();
+                $this->tellSender($form, $locked, $decision, $decision === 'rejected' ? $reason : null);
+            } else {
+                $this->announce($form, $locked);
             }
 
             FormAuditEvent::record((int) $form->team_id, (int) $form->id, 'approval.decided', [
@@ -218,6 +224,7 @@ final class ApprovalChainRunner
 
             $before = array_map('intval', $open->approver_ids);
             $open->forceFill(['approver_ids' => $ids])->save();
+            $this->announce($form, $locked, array_values(array_diff($ids, $before)));
 
             FormAuditEvent::record((int) $form->team_id, (int) $form->id, 'approval.reassigned', [
                 'submission_id' => $locked->id, 'position' => $open->position, 'from' => $before, 'to' => $ids,
@@ -245,6 +252,69 @@ final class ApprovalChainRunner
                         ->where(fn ($q) => $q->whereNull('earlier.decision')->orWhere('earlier.decision', 'rejected'));
                 });
         })->where(fn ($q) => $q->whereNull('form_submissions.user_id')->orWhere('form_submissions.user_id', '!=', $user->id));
+    }
+
+    /**
+     * Tells the open step's people that a copy waits for them (A3). Only people still on the team, never the sender, and,
+     * when $only is given, only those (people newly named on the step). Notifications go after the transaction commits.
+     *
+     * @param  list<int>|null  $only
+     */
+    public function announce(Form $form, FormSubmission $copy, ?array $only = null): void
+    {
+        $open = $this->openStep($copy);
+        if ($open === null) {
+            return;
+        }
+
+        $ids = array_values(array_filter(
+            $this->currentApprovers($form, $open),
+            fn (int $id): bool => ($only === null || in_array($id, $only, true)) && $id !== (int) $copy->user_id,
+        ));
+        if ($ids === []) {
+            return;
+        }
+
+        Notification::send(User::query()->whereIn('id', $ids)->get(), new ApprovalStepOpenedNotification($form, $copy, $open));
+    }
+
+    /**
+     * Where the form turns it on, tells the person who sent the copy how the chain ended (A3, decision 3): their account's
+     * address when they were signed in, otherwise the first email answer on the copy. No address, no email.
+     */
+    public function tellSender(Form $form, FormSubmission $copy, string $decision, ?string $reason = null): void
+    {
+        if (! (bool) data_get($form->settings, 'approval_outcome_email', false)) {
+            return;
+        }
+
+        $address = $this->senderAddress($form, $copy);
+        if ($address === null) {
+            return;
+        }
+
+        Notification::route('mail', $address)->notify(new ApprovalOutcomeNotification($form, $copy, $decision, $reason));
+    }
+
+    private function senderAddress(Form $form, FormSubmission $copy): ?string
+    {
+        $candidates = [];
+        if ($copy->user_id !== null) {
+            $candidates[] = User::query()->whereKey($copy->user_id)->value('email');
+        }
+        $data = (array) $copy->data;
+        foreach ($form->fields()->where('type', 'email')->orderBy('order')->pluck('id') as $fieldId) {
+            $candidates[] = $data[(string) $fieldId] ?? $data[(int) $fieldId] ?? null;
+        }
+
+        foreach ($candidates as $candidate) {
+            $candidate = is_string($candidate) ? trim($candidate) : '';
+            if ($candidate !== '' && filter_var($candidate, FILTER_VALIDATE_EMAIL) !== false) {
+                return $candidate;
+            }
+        }
+
+        return null;
     }
 
     /**

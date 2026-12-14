@@ -440,6 +440,9 @@ class PublicView extends Component
             new NewFormSubmissionNotification($this->form, $submission)
         );
 
+        // Approval chains A3: the first step's people hear that a copy waits for them.
+        app(ApprovalChainRunner::class)->announce($this->form, $submission);
+
         app(FormSubmissionIntegrationDispatcher::class)->dispatch($this->form, $submission);
 
         // EA-3 (D-02/D-05): the form's retention period, applied as it is used.

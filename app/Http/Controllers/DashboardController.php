@@ -4,6 +4,8 @@ namespace App\Http\Controllers;
 
 use App\Models\Form;
 use App\Models\FormSubmission;
+use App\Models\User;
+use App\Services\ApprovalChainRunner;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -91,7 +93,7 @@ class DashboardController extends Controller
     /**
      * The copy-derived figures. $formIds is always the company's own forms, so no row of another company is reachable.
      *
-     * @return array{waiting: int, byStatus: array<string, int>, decided: array<string, int>, assignedCount: int, assigned: Collection, perDay: array<int, array{date: Carbon, count: int}>|null, perDayTotal: int}
+     * @return array{waiting: int, byStatus: array<string, int>, decided: array<string, int>, assignedCount: int, awaitingMe: array{count: int, formId: int|null}, assigned: Collection, perDay: array<int, array{date: Carbon, count: int}>|null, perDayTotal: int}
      */
     private function copyFigures($formIds, int $userId, ?Form $selected): array
     {
@@ -134,9 +136,29 @@ class DashboardController extends Controller
                 'rejected' => (int) ($decided['rejected'] ?? 0),
             ],
             'assignedCount' => (clone $mine)->count(),
+            'awaitingMe' => $this->awaitingMe($formIds, $userId),
             'assigned' => $mine->orderBy('submitted_at')->orderBy('id')->with('form:id,title')->limit(self::ASSIGNED_ROWS)->get(),
             'perDay' => $perDay,
             'perDayTotal' => $perDayTotal,
         ];
+    }
+
+    /**
+     * Approval chains A3: copies of this company's forms waiting at a step that names this person, and the form to open when
+     * they all sit on one form (otherwise null: the count alone, since the desk's filter is per form).
+     *
+     * @return array{count: int, formId: int|null}
+     */
+    private function awaitingMe($formIds, int $userId): array
+    {
+        $user = User::query()->find($userId);
+        if ($user === null) {
+            return ['count' => 0, 'formId' => null];
+        }
+
+        $perForm = app(ApprovalChainRunner::class)->scopeWaitingFor(FormSubmission::query()->whereIn('form_id', $formIds), $user)
+            ->select('form_id', DB::raw('count(*) as n'))->groupBy('form_id')->pluck('n', 'form_id');
+
+        return ['count' => (int) $perForm->sum(), 'formId' => $perForm->count() === 1 ? (int) $perForm->keys()->first() : null];
     }
 }
