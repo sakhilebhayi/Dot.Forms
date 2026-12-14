@@ -141,6 +141,9 @@ class InfoDotProcessFormTest extends TestCase
 
     public function test_publishing_finishes_the_step_and_taking_it_out_of_use_opens_it_again(): void
     {
+        // A form changed after its step began reads "started"; with a moving clock the unpublish could
+        // land a second later than the step and flip "open" to "started" (flaky on CI, 2026-12-14).
+        $this->freezeSecond();
         $this->send()->assertCreated();
 
         $this->builder($this->writer)
