@@ -14,7 +14,7 @@
     <section class="cb-sec">
         <div class="cb-sec__head"><h2>Find a person</h2></div>
         <label class="cb-label" for="people-term">Their email address, phone number or name (at least 3 characters)</label>
-        <input id="people-term" type="search" class="cb-input" wire:model.live.debounce.400ms="term" autocomplete="off" style="max-width:520px;">
+        <input id="people-term" type="search" class="dsr-filter" wire:model.live.debounce.400ms="term" autocomplete="off" style="max-width:520px;">
 
         @if ($searched)
             <p class="cb-sub" style="margin-top:12px;" role="status">
