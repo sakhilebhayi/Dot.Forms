@@ -116,6 +116,30 @@ class FormTemplateStandardTest extends TestCase
         $this->assertSame(2, FormSubmission::query()->count());
     }
 
+    public function test_the_marketing_permission_form_asks_only_for_the_ways_chosen_and_needs_a_yes(): void
+    {
+        $form = $this->draftFrom('marketing-permission');
+        $fields = $form->fields()->orderBy('order')->get()->keyBy('label');
+        $email = 'answers.'.$fields['Email address']->id;
+        $phone = 'answers.'.$fields['Cellphone number']->id;
+        $yes = 'answers.'.$fields['I agree that you may send me marketing about what I wrote above, only in the ways I chose. I can stop it at any time, at no cost']->id;
+
+        $fill = fn (array $ways) => Livewire::test(PublicView::class, ['slug' => $form->slug])
+            ->set('answers.'.$fields['Your full name']->id, 'Naledi Mokoena')
+            ->set('answers.'.$fields['Which of our goods or services would you like to hear about?']->id, 'Garden tools')
+            ->set('answers.'.$fields['How may we send it?']->id, $ways);
+
+        // Nothing is ticked beforehand: a box that was already ticked is not a yes.
+        $fill(['Email'])->set($email, 'naledi@example.com')->call('submit')->assertHasErrors([$yes]);
+        $fill(['Email'])->set($yes, true)->call('submit')->assertHasErrors([$email])->assertHasNoErrors([$phone]);
+        $fill(['WhatsApp'])->set($yes, true)->call('submit')->assertHasErrors([$phone])->assertHasNoErrors([$email]);
+        $this->assertSame(0, FormSubmission::query()->count());
+
+        $fill(['Email'])->set($email, 'naledi@example.com')->set($yes, true)->call('submit')->assertHasNoErrors();
+        $fill(['SMS', 'WhatsApp'])->set($phone, '082 123 4567')->set($yes, true)->call('submit')->assertHasNoErrors();
+        $this->assertSame(2, FormSubmission::query()->count());
+    }
+
     public function test_the_event_registration_form_takes_one_to_ten_seats_and_nothing_else(): void
     {
         $form = $this->draftFrom('event-registration');

@@ -665,6 +665,40 @@ class FormTemplates
                 ],
             ],
 
+            'marketing-permission' => [
+                'name' => 'Marketing permission',
+                'group' => 'Business',
+                'description' => 'Choose what you want to hear about from us, and how. We send nothing unless you say yes.',
+                'settings' => ['confirmation_message' => 'Thank you. We will only send what you chose, and every message will say how to stop.'],
+                'standard' => [
+                    'version' => '1.0',
+                    'status' => 'published',
+                    'owner' => 'InfoDot library',
+                    'reviewed_on' => '2026-12-28',
+                    'review_due_on' => '2027-12-28',
+                    'jurisdiction' => 'ZA',
+                    'qa_status' => 'tested',
+                    'processes' => ['asking-permission-to-send-marketing-messages', 'winning-customers-on-whatsapp'],
+                    'stages' => ['grow'],
+                    'notice' => 'A starting point, not legal advice.',
+                    'sample_data' => false,
+                ],
+                'fields' => [
+                    ['key' => 'name', 'type' => 'text', 'label' => 'Your full name', 'required' => true],
+                    ['key' => 'business', 'type' => 'text', 'label' => 'Your business', 'helper' => 'If you are asking for a business.'],
+                    ['key' => 'about', 'type' => 'textarea', 'label' => 'Which of our goods or services would you like to hear about?', 'required' => true],
+                    ['key' => 'how', 'type' => 'multiselect', 'label' => 'How may we send it?', 'required' => true, 'choices' => ['Email', 'SMS', 'WhatsApp']],
+                    ['key' => 'email', 'type' => 'email', 'label' => 'Email address', 'required' => true,
+                        'visibility' => ['logic' => 'all', 'rules' => [['trigger_field_key' => 'how', 'operator' => 'contains', 'value' => 'Email']]]],
+                    ['key' => 'phone', 'type' => 'phone', 'label' => 'Cellphone number', 'required' => true,
+                        'visibility' => ['logic' => 'any', 'rules' => [
+                            ['trigger_field_key' => 'how', 'operator' => 'contains', 'value' => 'SMS'],
+                            ['trigger_field_key' => 'how', 'operator' => 'contains', 'value' => 'WhatsApp'],
+                        ]]],
+                    ['key' => 'consent', 'type' => 'consent', 'label' => 'I agree that you may send me marketing about what I wrote above, only in the ways I chose. I can stop it at any time, at no cost', 'required' => true],
+                ],
+            ],
+
             'business-registration-details' => [
                 'name' => 'Business registration details',
                 'group' => 'Business',

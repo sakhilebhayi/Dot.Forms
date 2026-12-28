@@ -81,7 +81,7 @@ class ForYourBusinessTest extends TestCase
             ->assertSeeInOrder(['For your business', ...$names, 'Human resources']);
     }
 
-    public function test_each_stage_brings_published_templates_for_that_stage_alone_first_and_grow_has_none_yet(): void
+    public function test_each_stage_brings_published_templates_for_that_stage_alone_first_and_grow_has_one(): void
     {
         foreach (['start', 'manage'] as $stage) {
             $found = FormTemplates::forStage($stage);
@@ -96,10 +96,10 @@ class ForYourBusinessTest extends TestCase
             $this->assertSame($sorted, $counts);
         }
 
-        // No Forms template serves Grow yet, so a Grow company sees no row rather than a padded one.
-        $this->assertSame([], FormTemplates::forStage('grow'));
+        // One Forms template serves Grow, so a Grow company sees that one and no padding.
+        $this->assertSame(['marketing-permission'], array_keys(FormTemplates::forStage('grow')));
         $this->journey = ['stage' => 'grow', 'level' => 6, 'level_name' => 'Growth'];
-        $this->page()->assertDontSee('For your business');
+        $this->page()->assertSee('For your business');
     }
 
     public function test_no_row_without_a_stage_with_an_unknown_one_or_while_searching(): void
