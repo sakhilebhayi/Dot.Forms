@@ -38,12 +38,12 @@ class FormFinder
             return new Collection;
         }
 
-        $like = '%'.str_replace(['\\', '%', '_'], ['\\\\', '\%', '\_'], mb_strtolower($needle)).'%';
+        $like = '%'.str_replace(['!', '%', '_'], ['!!', '!%', '!_'], mb_strtolower($needle)).'%';
 
         return $team->forms()
             ->where(function ($q) use ($like): void {
-                $q->whereRaw("LOWER(title) LIKE ? ESCAPE '\\'", [$like])
-                    ->orWhereRaw("LOWER(COALESCE(description, '')) LIKE ? ESCAPE '\\'", [$like]);
+                $q->whereRaw("LOWER(title) LIKE ? ESCAPE '!'", [$like])
+                    ->orWhereRaw("LOWER(COALESCE(description, '')) LIKE ? ESCAPE '!'", [$like]);
             })
             ->orderByDesc('updated_at')
             ->limit($limit)

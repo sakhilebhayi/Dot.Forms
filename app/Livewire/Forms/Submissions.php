@@ -494,6 +494,7 @@ class Submissions extends Component
             ->when($this->statusFilter === 'mine', fn ($query) => app(ApprovalChainRunner::class)->scopeWaitingFor($query, $this->user()))
             ->when(! in_array($this->statusFilter, ['all', 'mine'], true), fn ($query) => $query->where('status', $this->statusFilter))
             ->latest('submitted_at')
+            ->latest('id')
             ->paginate(15);
     }
 

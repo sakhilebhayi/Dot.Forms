@@ -1,5 +1,6 @@
 <?php
 
+use App\Support\Database\IndexDropper;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
@@ -35,8 +36,9 @@ return new class extends Migration
             $table->dropColumn('starts_count');
         });
 
+        IndexDropper::dropKeepingForeignKeys('form_submissions', 'form_submissions_form_id_client_token_index');
+
         Schema::table('form_submissions', function (Blueprint $table) {
-            $table->dropIndex(['form_id', 'client_token']);
             $table->dropConstrainedForeignId('decided_by');
             $table->dropColumn(['client_token', 'decision', 'decided_at']);
         });

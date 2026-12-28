@@ -25,6 +25,7 @@ use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use Livewire\Livewire;
 use Livewire\Mechanisms\PersistentMiddleware\PersistentMiddleware;
+use Tests\Support\KnowsTheDatabase;
 use Tests\TestCase;
 
 /**
@@ -35,6 +36,7 @@ use Tests\TestCase;
  */
 class ConnectBusinessContextTest extends TestCase
 {
+    use KnowsTheDatabase;
     use RefreshDatabase;
 
     private const PERSON = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
@@ -225,7 +227,7 @@ class ConnectBusinessContextTest extends TestCase
         $work();
         $this->counting = false;
 
-        return array_values(array_filter($this->writes, fn (string $sql) => preg_match('/^\s*delete from "team_user"/i', $sql) === 1));
+        return array_values(array_filter($this->writes, fn (string $sql) => preg_match('/^\s*delete from "team_user"/i', self::plainSql($sql)) === 1));
     }
 
     // ---- off by default --------------------------------------------------------------------------

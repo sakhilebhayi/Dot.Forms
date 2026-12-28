@@ -84,12 +84,12 @@ class ResponseDeskTest extends TestCase
 
         Livewire::test(Submissions::class, ['team' => $owner->currentTeam, 'form' => $form])
             ->set('statusFilter', 'closed')
-            ->assertSee('copy 1')
-            ->assertDontSee('copy 2')
+            ->assertSeeHtml("viewSubmission({$a->id})")
+            ->assertDontSeeHtml("viewSubmission({$b->id})")
             ->set('statusFilter', 'new')
-            ->assertDontSee('copy 1')
-            ->assertSee('copy 2')
-            ->assertSee('copy 3');
+            ->assertDontSeeHtml("viewSubmission({$a->id})")
+            ->assertSeeHtml("viewSubmission({$b->id})")
+            ->assertSeeHtml("viewSubmission({$c->id})");
     }
 
     public function test_the_internal_note_never_reaches_the_public_document(): void
