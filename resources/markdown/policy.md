@@ -1,17 +1,17 @@
-_Last updated: 1 December 2026_
+_Last updated: 29 December 2026_
 
-This Privacy Policy explains how **BluePin Inc** ("BluePin", "we", "us", "our"), the company responsible for Dot.Forms, collects, uses, stores, and shares personal information when you use Dot.Forms and the wider Dot Ecosystem it connects to. It is written to align with South Africa's **Protection of Personal Information Act 4 of 2013 ("POPIA")**.
+This Privacy Policy explains how **BluePin Media, trading as BluPin Inc** ("BluPin", "we", "us", "our"), the company responsible for Dot.Forms, collects, uses, stores, and shares personal information when you use Dot.Forms and the wider Dot Ecosystem it connects to. It is written to align with South Africa's **Protection of Personal Information Act 4 of 2013 ("POPIA")**.
 
 ## 1. Who we are
 
-BluePin Inc is the responsible party for the personal information described in this Policy. Our Information Officer can be reached at privacy@infodot.co.za for any question, request, or concern about your personal information.
+BluePin Media is the responsible party for the personal information described in this Policy. Our Information Officer can be reached at privacy@infodot.co.za for any question, request, or concern about your personal information.
 
 ## 2. Two kinds of personal information Dot.Forms handles
 
 Dot.Forms plays two different roles depending on whose data is involved, and this Policy covers both:
 
-- **Your account information**, if you sign up and build forms on Dot.Forms — here, BluePin is the **responsible party** and this Policy governs how we handle it.
-- **Form response data**, if you fill out a form built by one of our teams — here, the **team that built the form** is the responsible party for what they collect from you, and BluePin acts as an **operator**, processing that data only on the team's instructions, to run the platform they use. If you've submitted a response to a Dot.Forms-hosted form and have a question about how that specific data is used, contact the team that published the form.
+- **Your account information**, if you sign up and build forms on Dot.Forms — here, BluPin is the **responsible party** and this Policy governs how we handle it.
+- **Form response data**, if you fill out a form built by one of our teams — here, the **team that built the form** is the responsible party for what they collect from you, and BluPin acts as an **operator**, processing that data only on the team's instructions, to run the platform they use. If you've submitted a response to a Dot.Forms-hosted form and have a question about how that specific data is used, contact the team that published the form.
 
 ## 3. What we collect (account holders)
 
