@@ -47,8 +47,11 @@
         <p class="cb-note">
             This form is a step of a business process in InfoDot{{ $processStep->context ? ': '.$processStep->context : '' }}.
             Publishing it ticks that step.
+            @if ($help = $processStep->stepHelpUrl())
+                <a href="{{ $help }}" target="_blank" rel="noopener">Help with this step</a>{{ $processStepLink ? ' or' : '' }}
+            @endif
             @if ($processStepLink)
-                <a href="{{ $processStepLink }}" rel="noopener">See the step in InfoDot</a>
+                <a href="{{ $processStepLink }}" rel="noopener">{{ $help ? 'see the step in InfoDot' : 'See the step in InfoDot' }}</a>
             @endif
         </p>
     @endif
