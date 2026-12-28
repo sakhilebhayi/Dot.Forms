@@ -148,7 +148,7 @@ class InfoDotProcessFormTest extends TestCase
 
         $this->builder($this->writer)
             ->assertSee('This form is a step of a business process in InfoDot: Answering new customers (step 1).')
-            ->assertSee('https://infodot.test/business/x/processes/runs/1#step-2', false)
+            ->assertSee('https://infodot.test/business/x/processes/runs/1#step-2', false)->assertSee('Help with this step')->assertSee($this->help(), false)
             ->call('publish');
         app()->terminate();
 
@@ -225,5 +225,21 @@ class InfoDotProcessFormTest extends TestCase
             ->assertOk()->assertJsonPath("work.{$this->source}.status", 'open');
         $this->withToken($pass)->postJson('/api/connect/v1/work/status', ['company' => '99999999-9999-4999-8999-999999999999', 'sources' => [$this->source]])
             ->assertOk()->assertJsonPath('work', []);
+    }
+
+    public function test_only_a_step_from_infodot_has_help(): void
+    {
+        $this->send()->assertCreated();
+        $work = FormsInfoDotWork::where('source', $this->source)->firstOrFail();
+        $this->assertSame($this->help(), $work->stepHelpUrl());
+
+        foreach ([['link' => null], ['link' => 'http://infodot.test/x'], ['link' => 'javascript:alert(1)'], ['source' => 'brain:action:'.Str::uuid()]] as $change) {
+            $this->assertNull((clone $work)->forceFill($change)->stepHelpUrl());
+        }
+    }
+
+    private function help(): string
+    {
+        return 'https://infodot.test/steps/'.Str::afterLast($this->source, ':').'/help';
     }
 }
