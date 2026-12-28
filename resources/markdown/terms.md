@@ -1,6 +1,16 @@
-_Last updated: 7 August 2026_
+_Last updated: 29 December 2026_
 
-These Terms of Service ("Terms") govern your use of Dot.Forms, operated by **BluePin Inc** ("BluePin", "we", "us", "our"). By creating an account or using Dot.Forms, you agree to these Terms.
+These Terms of Service ("Terms") govern your use of Dot.Forms, operated by **BluePin Media, trading as BluPin Inc** ("BluPin", "we", "us", "our"). By creating an account or using Dot.Forms, you agree to these Terms.
+
+## Please read this first: general guidance, not advice
+
+**Dot.Forms is a tool to help with your work. Any guidance, templates, examples, calculations and suggestions in it are general information. They are not financial, investment, tax, legal, accounting or other professional advice, and they are not business advice written for your situation.**
+
+- **The guidance has not been tested in real businesses.** Unless a page says otherwise, we have not tried this content out in real businesses, and we do not promise that it suits you or that it will bring a particular result.
+- **Ask a professional.** Rules and facts change, and we can make mistakes. Check the official source, and speak to a registered professional who knows your situation before a decision that matters.
+- **You decide.** You are responsible for your decisions and for what happens in your business.
+
+As far as the law allows, we are not liable for loss or damage that comes from relying on this content. Nothing in these terms takes away a right that the law says cannot be taken away, including your rights under the Consumer Protection Act, and nothing here excludes liability for our own gross negligence.
 
 ## 1. What Dot.Forms is
 
@@ -46,7 +56,7 @@ Dot.Forms is provided "as is," without warranties of any kind, express or implie
 
 ## 10. Limitation of liability
 
-To the fullest extent permitted by law, BluePin Inc will not be liable for any indirect, incidental, or consequential damages arising from your use of Dot.Forms, including damages arising from the content of forms you build or the response data you collect.
+To the fullest extent permitted by law, BluePin Media will not be liable for any indirect, incidental, or consequential damages arising from your use of Dot.Forms, including damages arising from the content of forms you build or the response data you collect.
 
 ## 11. Changes to these Terms
 
