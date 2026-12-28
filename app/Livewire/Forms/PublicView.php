@@ -408,7 +408,8 @@ class PublicView extends Component
                 app(ApprovalChainRunner::class)->start($copy);
 
                 return $copy;
-            });
+                // Again when MariaDB ended it to undo a deadlock: an answer is never lost to one.
+            }, 3);
         } catch (UniqueConstraintViolationException) {
             $existing = $this->form->submissions()->where('client_token', $attributes['client_token'])->first();
             $this->submitted = true;

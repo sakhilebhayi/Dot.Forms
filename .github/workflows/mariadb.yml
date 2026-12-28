@@ -124,6 +124,9 @@ jobs:
       - name: Eight answers at once cannot pass a limit of three
         if: ${{ !cancelled() }}
         run: DB_CONNECTION=mysql DB_DATABASE=forms php tests/Fixtures/limit-race.php
+      - name: Six people at once, on one approval, one form or one answer sent twice
+        if: ${{ !cancelled() }}
+        run: DB_CONNECTION=mysql DB_DATABASE=forms php tests/Fixtures/together-race.php
       - name: The set-up can be undone and made again
         if: ${{ !cancelled() }}
         env:
