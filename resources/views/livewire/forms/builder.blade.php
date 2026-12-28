@@ -148,8 +148,10 @@
                                 "
                                 wire:click="selectField({{ $index }})"
                                 @if ($editingFieldIndex === $index) role="group" @else role="button" aria-pressed="false" @endif tabindex="0" @keydown.enter.self.prevent="$wire.selectField({{ $index }}); say(@js('Editing '.($field['label'] ?: \App\Support\FieldTypes::label($field['type'])).'. Its settings are in the panel after the sheet.'))" @keydown.space.self.prevent="$wire.selectField({{ $index }}); say(@js('Editing '.($field['label'] ?: \App\Support\FieldTypes::label($field['type'])).'. Its settings are in the panel after the sheet.'))"
-                                aria-label="Edit: {{ $field['label'] ?: \App\Support\FieldTypes::label($field['type']) }}"
+                                @if ($editingFieldIndex === $index) aria-label="Edit: {{ $field['label'] ?: \App\Support\FieldTypes::label($field['type']) }}" @endif
                             >
+                                {{-- Not selected: the name is this plus everything shown on the card, so what a person sees is what they can say. --}}
+                                @if ($editingFieldIndex !== $index)<span class="cb-sr">Edit {{ \App\Support\FieldTypes::label($field['type']) }}:</span>@endif
                                 @if ($editingFieldIndex === $index)
                                     <div class="cb-el__tools" role="toolbar" aria-label="Element actions">
                                         <button type="button" wire:click.stop="moveFieldUp({{ $index }})" aria-label="Move up" @if ($index === 0) disabled @endif>↑</button>

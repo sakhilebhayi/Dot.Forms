@@ -73,7 +73,7 @@ class MoveRespondentFiles extends Command
                     }
 
                     if ($apply && $changed) {
-                        $old = is_array($copy->data) ? $copy->data : [];
+                        $old = $copy->data;
                         $copy->forceFill(['data' => $data])->save();
 
                         foreach ($old as $fieldId => $value) {
