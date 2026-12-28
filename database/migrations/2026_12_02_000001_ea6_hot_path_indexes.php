@@ -1,5 +1,6 @@
 <?php
 
+use App\Support\Database\IndexDropper;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
@@ -46,7 +47,7 @@ return new class extends Migration
         foreach ($this->indexes as $table => $indexes) {
             foreach (array_keys($indexes) as $name) {
                 if (Schema::hasIndex($table, $name)) {
-                    Schema::table($table, fn (Blueprint $t) => $t->dropIndex($name));
+                    IndexDropper::dropKeepingForeignKeys($table, $name);
                 }
             }
         }

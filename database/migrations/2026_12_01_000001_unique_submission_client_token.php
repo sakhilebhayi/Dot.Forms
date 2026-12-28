@@ -30,16 +30,16 @@ return new class extends Migration
         }
 
         Schema::table('form_submissions', function (Blueprint $table): void {
-            $table->dropIndex(['form_id', 'client_token']);
             $table->unique(['form_id', 'client_token']);
+            $table->dropIndex(['form_id', 'client_token']);
         });
     }
 
     public function down(): void
     {
         Schema::table('form_submissions', function (Blueprint $table): void {
-            $table->dropUnique(['form_id', 'client_token']);
             $table->index(['form_id', 'client_token']);
+            $table->dropUnique(['form_id', 'client_token']);
         });
     }
 };

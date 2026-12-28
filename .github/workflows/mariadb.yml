@@ -121,6 +121,9 @@ jobs:
           echo "SQLite:  $A"; echo "MariaDB: $B"; [ "$A" = "$B" ]
           docker exec mariadb mariadb -h127.0.0.1 -uroot -N -e "select table_name, engine, table_collation from information_schema.tables where table_schema = 'forms' and (engine <> 'InnoDB' or table_collation <> 'utf8mb4_unicode_ci')" | tee odd.txt
           [ ! -s odd.txt ]
+      - name: Eight answers at once cannot pass a limit of three
+        if: ${{ !cancelled() }}
+        run: DB_CONNECTION=mysql DB_DATABASE=forms php tests/Fixtures/limit-race.php
       - name: The set-up can be undone and made again
         if: ${{ !cancelled() }}
         env:
@@ -151,3 +154,16 @@ jobs:
           echo "RESTORED: $(wc -l < after.txt) tables the same, $(cat keys-after.txt) references"
           php artisan migrate:status --pending
           php artisan tinker --execute 'echo "The application reads ", App\Models\Team::count(), " companies", PHP_EOL;'
+      - name: The copy a deploy makes is whole and can be restored
+        if: ${{ !cancelled() }}
+        run: |
+          mkdir -p "$HOME/deploy/app" "$HOME/deploy/copies"
+          sed -n "/<<'PHPBACKUP'/,/^PHPBACKUP$/p" scripts/deploy/remote-deploy.sh | sed '1d;$d' > "$HOME/deploy/backup.php"
+          printf 'DB_CONNECTION=mysql\nDB_HOST=127.0.0.1\nDB_PORT=3306\nDB_DATABASE=forms\nDB_USERNAME=root\nDB_PASSWORD=\n' > "$HOME/deploy/app/.env"
+          DEPLOY_PATH="$HOME/deploy/app" BACKUP_DIR="$HOME/deploy/copies" STAMP=20261228T000000Z php < "$HOME/deploy/backup.php"
+          [ "$(ls "$HOME/deploy/copies")" = forms-pre-migrate-20261228T000000Z.sql.gz ]
+          sql() { docker exec -i mariadb mariadb -h127.0.0.1 -uroot --default-character-set=utf8mb4 "$@"; }
+          sums() { for t in $(sql -N -e "select table_name from information_schema.tables where table_schema = 'forms' order by 1"); do sql -N "$1" -e "checksum table \`$t\`" | cut -f2; done; }
+          sql -e "create database again"
+          gunzip -c "$HOME"/deploy/copies/*.sql.gz | sql again
+          diff <(sums forms) <(sums again) && echo "DEPLOY COPY: $(sums again | wc -l) tables the same"

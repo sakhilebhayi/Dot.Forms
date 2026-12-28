@@ -1,5 +1,6 @@
 <?php
 
+use App\Support\Database\IndexDropper;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
@@ -36,8 +37,9 @@ return new class extends Migration
     {
         Schema::dropIfExists('form_audit_events');
 
+        IndexDropper::dropKeepingForeignKeys('form_submissions', 'form_submissions_form_id_submitted_at_index');
+
         Schema::table('form_submissions', function (Blueprint $table): void {
-            $table->dropIndex(['form_id', 'submitted_at']);
             $table->dropColumn(['consent_at', 'consent_text']);
         });
     }

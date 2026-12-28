@@ -125,6 +125,7 @@ class Index extends Component
             ->when($this->status === 'draft', fn ($query) => $query->where('is_published', false)->whereNull('archived_at'))
             ->when($this->status === 'archived', fn ($query) => $query->whereNotNull('archived_at'))
             ->latest()
+            ->latest('id')
             ->paginate(10);
 
         return view('livewire.forms.index', [

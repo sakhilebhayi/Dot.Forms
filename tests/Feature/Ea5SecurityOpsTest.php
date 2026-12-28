@@ -377,8 +377,11 @@ class Ea5SecurityOpsTest extends TestCase
         file_put_contents($root.'/app/.env', "DB_CONNECTION=sqlite\nDB_DATABASE=missing.sqlite\n");
         $this->assertNotSame(0, $this->runDeployBackup($root.'/app', $root.'/backups')->getExitCode());
 
-        // Not SQLite: nothing to copy, and that is not an error.
-        file_put_contents($root.'/app/.env', "DB_CONNECTION=mysql\n");
-        $this->assertSame(0, $this->runDeployBackup($root.'/app', $root.'/backups')->getExitCode());
+        // Another database is copied too, or the deploy stops: never a quiet "skipped". (The copy itself is tried in mariadb.yml.)
+        foreach (["DB_CONNECTION=mysql\nDB_PORT=1\nDB_DATABASE=forms\n", "DB_CONNECTION=pgsql\n"] as $settings) {
+            file_put_contents($root.'/app/.env', $settings);
+            $this->assertNotSame(0, $this->runDeployBackup($root.'/app', $root.'/backups')->getExitCode());
+            $this->assertSame([], glob($root.'/backups/*'));
+        }
     }
 }

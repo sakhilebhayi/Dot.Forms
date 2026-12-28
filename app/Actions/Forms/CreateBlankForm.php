@@ -47,7 +47,8 @@ class CreateBlankForm
 
     public function uniqueSlug(string $title): string
     {
-        $base = Str::slug($title) ?: 'form';
+        // Room for a number at the end: the column holds 255 characters and MariaDB refuses more.
+        $base = mb_substr(Str::slug($title), 0, 240) ?: 'form';
         $slug = $base;
         $counter = 1;
 

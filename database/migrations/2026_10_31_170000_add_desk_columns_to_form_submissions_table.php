@@ -1,5 +1,6 @@
 <?php
 
+use App\Support\Database\IndexDropper;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
@@ -24,8 +25,9 @@ return new class extends Migration
 
     public function down(): void
     {
+        IndexDropper::dropKeepingForeignKeys('form_submissions', 'form_submissions_form_id_status_index');
+
         Schema::table('form_submissions', function (Blueprint $table) {
-            $table->dropIndex(['form_id', 'status']);
             $table->dropConstrainedForeignId('assigned_to');
             $table->dropColumn(['status', 'internal_note']);
         });

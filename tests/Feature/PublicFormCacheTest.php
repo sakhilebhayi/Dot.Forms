@@ -23,6 +23,7 @@ use Illuminate\Support\Facades\Schema;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Tests\Support\KnowsTheDatabase;
 use Tests\TestCase;
 
 /**
@@ -35,6 +36,7 @@ use Tests\TestCase;
  */
 class PublicFormCacheTest extends TestCase
 {
+    use KnowsTheDatabase;
     use RefreshDatabase;
 
     private string $fileCachePath = '';
@@ -102,7 +104,7 @@ class PublicFormCacheTest extends TestCase
         $count = 0;
 
         DB::listen(function ($query) use (&$count, $table): void {
-            if (str_starts_with($query->sql, 'select') && str_contains($query->sql, 'from "'.$table.'"')) {
+            if (str_starts_with($query->sql, 'select') && str_contains(self::plainSql($query->sql), 'from "'.$table.'"')) {
                 $count++;
             }
         });
@@ -502,9 +504,11 @@ class PublicFormCacheTest extends TestCase
         $this->assertNotSame(PublicFormCache::key($a, false), PublicFormCache::key($b, false));
         $this->assertNotSame(PublicFormCache::key($a, false), PublicFormCache::key($a, true));
 
-        $this->publishedForm(['slug' => $a]);
-        $this->get('/forms/'.$a)->assertOk();
-        $this->get('/forms/'.$a)->assertOk()->assertSee('Cached Form');
+        // The longest address a form can have.
+        $longest = str_repeat('a', 255);
+        $this->publishedForm(['slug' => $longest]);
+        $this->get('/forms/'.$longest)->assertOk();
+        $this->get('/forms/'.$longest)->assertOk()->assertSee('Cached Form');
     }
 
     private function builderFor(Form $form): Testable
@@ -536,7 +540,7 @@ class PublicFormCacheTest extends TestCase
         });
         $cacheQueries = 0;
         DB::listen(function ($query) use (&$cacheQueries): void {
-            if (str_contains($query->sql, '"cache"')) {
+            if (str_contains(self::plainSql($query->sql), '"cache"')) {
                 $cacheQueries++;
             }
         });
