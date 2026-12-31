@@ -5,6 +5,12 @@
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <title>Dot.Forms — Form builder for teams</title>
         <meta name="description" content="A team-scoped form builder: drag-style field editor, one public link per form, and a submissions table you can search, export, and route to Slack or your CRM the moment a response comes in.">
+        <meta property="og:type" content="website">
+        <meta property="og:site_name" content="Dot.Forms">
+        <meta property="og:title" content="Dot.Forms: build the form, skip the spreadsheet">
+        <meta property="og:description" content="Build a form, share one public link, and see every response in a table you can search, export and pass on.">
+        <meta property="og:url" content="{{ url('/') }}">
+        @include('partials.share-image')
 
         <!-- Favicon -->
         <link rel="icon" type="image/png" sizes="32x32" href="{{ asset('favicon-32x32.png') }}">
